@@ -4,49 +4,242 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rick — a little company for the work</title>
-<meta name="description" content="A quiet pixel companion for your Mac. A good thought, a little breath, and company while you work. Free, source available, and one line to install.">
+<meta name="description" content="Rick 2.0 is a quiet pixel companion for Mac and Windows. A good thought, a little breath, and company while you work. Free, source available, and one line to install.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f4f1ea">
 <link rel="canonical" href="https://rick-buddy.netlify.app/">
 <link rel="icon" href="icon.png">
-<meta property="og:title" content="Rick — a little company for the work">
-<meta property="og:description" content="A small pixel companion for your Mac. Meet him before you install.">
+<meta property="og:title" content="Rick 2.0 — a little company for the work">
+<meta property="og:description" content="A small pixel companion for Mac and Windows. Meet him before you install.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://rick-buddy.netlify.app">
 <meta property="og:image" content="https://rick-buddy.netlify.app/card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Rick 2.0 — a little company for the work">
+<meta name="twitter:description" content="A small pixel companion for Mac and Windows. Meet him before you install.">
 <meta name="twitter:image" content="https://rick-buddy.netlify.app/card.png">
+<script>
+// Dress the page for the visitor's computer before it paints. Without
+// JavaScript both install commands simply show, one after the other.
+(function (root) {
+  var os = 'other';
+  try {
+    var nav = navigator, platform = (nav.userAgentData && nav.userAgentData.platform) || nav.platform || '', ua = nav.userAgent || '';
+    if (/iphone|ipad|ipod|android/i.test(ua) || (/mac/i.test(platform) && nav.maxTouchPoints > 1)) os = 'other';
+    else if (/win/i.test(platform) || /Windows NT/.test(ua)) os = 'windows';
+    else if (/mac/i.test(platform) || /Macintosh/.test(ua)) os = 'mac';
+  } catch (e) {}
+  root.className += ' js';
+  root.setAttribute('data-os-detected', os);
+  root.setAttribute('data-os', os === 'windows' ? 'windows' : 'mac');
+})(document.documentElement);
+</script>
 <link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
 <script src="preview-data.js" defer></script>
 <script src="preview.js" defer></script>
 </head>
 <body>
-<header class="site-header wrap"><a class="wordmark" href="#" aria-label="Rick home"><img src="icon.png" width="24" height="24" alt="">Rick</a><nav aria-label="Main"><a href="#meet">Meet Rick</a><a href="#install" class="nav-install">Get him for Mac <span aria-hidden="true">↗</span></a></nav></header>
-<main>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header wrap">
+ <a class="wordmark" href="#" aria-label="Rick home"><img src="icon.png" width="24" height="24" alt="">Rick</a>
+ <nav aria-label="Main"><a href="#new">What’s new</a><a href="#meet" class="nav-meet">Meet Rick</a><a href="#install" class="nav-install">Get Rick</a></nav>
+</header>
+<main id="main">
 <section class="hero wrap" aria-labelledby="hero-title">
- <div class="hero-copy"><p class="eyebrow">SMALL COMPANION. A LITTLE MORE SPACE.</p><h1 id="hero-title">A little company<br>for the <em>work.</em></h1><p class="intro">A quiet pixel guy who sits on your Mac. A thoughtful word. A slow breath. Someone to keep you company while you make your thing.</p><a class="primary" href="#install">Give Rick a place on your Mac <span aria-hidden="true">↗</span></a><p class="fine">Free · Source available · macOS · No account</p></div>
- <div class="meet" id="meet">
-  <div class="desktop" aria-label="Interactive preview of Rick on a desktop">
-   <div class="desktop-bar"><span>Thursday, a little slower</span><span class="demo-badge">LIVE PREVIEW</span></div>
-   <div class="work-window"><div class="window-bar"><span class="window-dots" aria-hidden="true">● ● ●</span><span>A work in progress</span></div><div class="work-page"><span class="small-label">TODAY</span><p>Make something<br>that feels like you.</p><div class="pencil-line"></div><div class="pencil-line short"></div></div></div>
-   <div class="buddy-area"><div id="speech" class="speech" aria-live="polite">Begin badly.<br>Begin anyway.</div><button id="rick" class="rick" aria-label="Ask Rick for a thought"><img id="sprite" src="idle.png" alt="Rick, a bearded pixel companion" width="65" height="95"></button></div>
-   <span id="demo-status" class="demo-status">Just keeping you company.</span>
+ <div class="hero-copy">
+  <a class="release-pill" href="#new"><span class="pill-tag">2.0</span>Now on Windows, too <span aria-hidden="true">→</span></a>
+  <h1 id="hero-title">A little company<br>for the <em>work.</em></h1>
+  <p class="intro">A quiet pixel guy who sits on your desktop, on Mac or Windows. A thoughtful word. A slow breath. Someone to keep you company while you make your thing.</p>
+  <div class="get" id="get">
+   <div class="os-tabs" data-tabs aria-label="Choose your computer">
+    <button type="button" class="os-tab" id="tab-mac" data-os-tab="mac" aria-controls="get-mac">Mac</button>
+    <button type="button" class="os-tab" id="tab-windows" data-os-tab="windows" aria-controls="get-windows">Windows</button>
+   </div>
+   <div class="os-panel" id="get-mac" data-os-panel="mac">
+    <div class="cmd">
+     <div class="cmd-head"><p class="cmd-label"><span class="os-name">Mac · </span>Terminal</p><button type="button" class="copy" data-copy="cmd-mac" data-status="status-mac" data-paste="Terminal" aria-label="Copy the Mac install command">Copy</button></div>
+     <code id="cmd-mac">curl -fsSL <span class="nb">https://rick-buddy.netlify.app</span><wbr>/install.sh | sh</code>
+     <p class="copy-status" id="status-mac" role="status"></p>
+    </div>
+    <p class="cmd-note">Open Terminal, paste, and press Return. He builds on your Mac with the Xcode Command Line Tools. Prefer Homebrew? <code>brew install gitmealez/rick/rick</code></p>
+   </div>
+   <div class="os-panel" id="get-windows" data-os-panel="windows">
+    <div class="cmd">
+     <div class="cmd-head"><p class="cmd-label"><span class="os-name">Windows · </span>PowerShell</p><button type="button" class="copy" data-copy="cmd-windows" data-status="status-windows" data-paste="PowerShell" aria-label="Copy the Windows install command">Copy</button></div>
+     <code id="cmd-windows">irm <span class="nb">https://rick-buddy.netlify.app</span><wbr>/install.ps1 | iex</code>
+     <p class="copy-status" id="status-windows" role="status"></p>
+    </div>
+    <p class="cmd-note">Open PowerShell, paste, and press Enter. He builds on your PC with the C# compiler that comes with Windows 10 and 11. No admin needed.</p>
+   </div>
+   <p class="elsewhere">Rick lives on Mac and Windows computers. Open this page on one to bring him home.</p>
   </div>
-  <div class="demo-controls" aria-label="Try Rick"><button type="button" id="thought">A thought</button><button type="button" id="tea">A sip of tea</button><button type="button" id="breath">Take a breath</button><button type="button" id="music" aria-pressed="false">Play a record</button><button type="button" id="work">Follow Claude</button></div>
-  <div class="demo-caption"><span>His actual default size. Click him. He has a thought.</span><button type="button" id="zoom" aria-pressed="false">Look closer +</button></div>
-  <p id="preview-notice" class="sr-only" aria-live="polite"></p>
+  <p class="fine">Free · Source available · Mac and Windows · No account</p>
+ </div>
+ <div class="meet" id="meet">
+  <div class="desktop" role="group" aria-label="Interactive preview of Rick on a desktop">
+   <div class="menubar" aria-hidden="true"><span>Thursday, a little slower</span><span class="bar-end"><span class="demo-badge">LIVE PREVIEW</span><img class="bar-icon" src="icon.png" width="16" height="16" alt=""></span></div>
+   <div class="work-window" aria-hidden="true"><div class="window-bar"><span class="window-dots">● ● ●</span><span>A work in progress</span><span class="window-controls">–&nbsp;&nbsp;▢&nbsp;&nbsp;✕</span></div><div class="work-page"><span class="small-label">TODAY</span><p>Make something<br>that feels like you.</p><div class="pencil-line"></div><div class="pencil-line short"></div></div></div>
+   <div class="buddy-area">
+    <div id="speech" class="speech" aria-live="polite">Begin badly.<br>Begin anyway.</div>
+    <span id="helpers" class="helpers" aria-hidden="true"></span>
+    <img id="candle" class="candle" alt="" hidden>
+    <button type="button" id="rick" class="rick" aria-label="Ask Rick for a thought"><img id="sprite" src="idle.png" alt="" width="65" height="95"></button>
+   </div>
+   <div class="demo-foot"><span id="demo-status" class="demo-status">Just keeping you company.</span><button type="button" id="take-me" class="take-me" hidden>Take me there</button></div>
+   <div class="taskbar" aria-hidden="true"><span class="demo-badge">LIVE PREVIEW</span><span class="task-apps"><i></i><i></i><i></i><i></i></span><span class="tray"><img class="bar-icon" src="icon.png" width="16" height="16" alt=""><span data-clock>4:12</span></span></div>
+  </div>
+  <div class="demo-controls" role="group" aria-label="Try Rick" hidden>
+   <button type="button" id="thought">A thought</button>
+   <button type="button" id="wave" hidden>Wave hello</button>
+   <button type="button" id="music" aria-pressed="false">Play a record</button>
+   <button type="button" id="breath" aria-pressed="false">Take a breath</button>
+   <button type="button" id="sit" aria-pressed="false">Sit with me</button>
+   <button type="button" id="work">Follow Claude</button>
+  </div>
+  <div class="demo-caption"><span id="demo-caption-text">His actual default size. Click him. He has a thought.</span><button type="button" id="zoom" aria-pressed="false" hidden>Look closer +</button></div>
  </div>
 </section>
+
 <section class="quote-strip wrap" aria-label="From an early user"><blockquote>“The little pixel guy just sitting there is kind of charming while I work.”</blockquote><p>Maithili Gordy <span>· An early user</span></p></section>
+
+<section class="release" id="new" aria-labelledby="new-title">
+ <div class="wrap">
+  <div class="release-head">
+   <p class="release-number" aria-hidden="true">2.0</p>
+   <div>
+    <p class="eyebrow">WHAT’S NEW IN RICK 2.0</p>
+    <h2 id="new-title">A second home.<br><em>The same quiet.</em></h2>
+    <p class="release-intro">Rick comes to Windows, keeps a calmer eye on your agents, and learns a couple of new gestures. He still says very little.</p>
+   </div>
+  </div>
+  <div class="two-homes">
+   <figure class="home">
+    <div class="mini mini-mac" aria-hidden="true">
+     <div class="mini-menubar"><img src="icon.png" width="12" height="12" alt=""></div>
+     <div class="mini-window"><div class="mini-titlebar"><span class="mini-dots">● ● ●</span></div><div class="mini-lines"><i></i><i></i><i></i></div><img class="mini-rick" src="idle.png" width="52" height="76" alt=""></div>
+    </div>
+    <figcaption><strong>Mac</strong><span>One line in Terminal, or Homebrew.</span></figcaption>
+   </figure>
+   <figure class="home">
+    <div class="mini mini-win" aria-hidden="true">
+     <div class="mini-window"><div class="mini-titlebar"><span class="mini-controls">–&nbsp;▢&nbsp;✕</span></div><div class="mini-lines"><i></i><i></i><i></i></div><img class="mini-rick" src="idle.png" width="52" height="76" alt=""></div>
+     <div class="mini-taskbar"><span class="mini-apps"><i></i><i></i><i></i></span><img src="icon.png" width="12" height="12" alt=""></div>
+    </div>
+    <figcaption><strong>Windows 10 and 11</strong><span>One line in PowerShell. No admin.</span></figcaption>
+   </figure>
+  </div>
+  <div class="release-grid">
+   <article><span class="label">01 / WINDOWS</span><h3>Now on Windows.</h3><p>One line in PowerShell. He builds on your PC with the C# compiler Windows already has. No admin, a small tray icon, and he follows Claude Code there too.</p></article>
+   <article><span class="label">02 / SUBAGENTS</span><h3>A little help, in view.</h3><p>When Claude Code runs subagents, small helpers appear beside him, one for each. You can see how much is going on without opening anything.</p></article>
+   <article><span class="label">03 / PERMISSION</span><h3>A knock on the glass.</h3><p>When an agent asks for permission, he knocks and tells you which project. Your attention has a place to land.</p></article>
+   <article><span class="label">04 / TAKE ME THERE</span><h3>Straight back to it.</h3><p>“Take me there” jumps back to the app the session runs in. Less hunting for the right window.</p></article>
+   <article><span class="label">05 / THE PANEL</span><h3>A calmer companion panel.</h3><p>Redesigned, with a small timeline for each session: working, needs you, and ready, across the last hour. On Mac it opens from his menu bar head.</p></article>
+   <article><span class="label">06 / HELLO</span><h3>A wave, and a welcome.</h3><p>He waves hello now. The first time he runs, a short welcome lets you pick what he follows. If you like new things early, there is a beta update channel.</p></article>
+  </div>
+  <p class="release-also">Everything from before is still here: the headphones, the window he stands on, the 25-minute sit with its candle. He still never stores your prompts, code, or transcripts.</p>
+ </div>
+</section>
+
 <section class="moments wrap" aria-labelledby="moments-title"><div class="section-heading"><p class="eyebrow">GOOD COMPANY, LIGHTLY HELD</p><h2 id="moments-title">He doesn’t need much.<br>Neither do you.</h2></div><div class="moments-grid">
-<article><span class="moment-number">01 / A LITTLE PRESENCE</span><h3>Room for the work.</h3><p>He stretches, sips his tea, and stands on the window you’re working in. Play some music and the headphones go on. Throw him across the screen; he lands on his feet. Let him be quiet.</p></article>
-<article><span class="moment-number">02 / A LITTLE SPACE</span><h3>Sit together. Breathe.</h3><p>Choose a quiet 25-minute sit, or one guided minute of breathing. No streaks. No score. End it whenever you like.</p></article>
-<article><span class="moment-number">03 / A LITTLE PERSPECTIVE</span><h3>A thought that stays.</h3><p>Keep the lines that find you at the right moment. Copy a little picture to share with someone who might need one.</p></article>
+<article><span class="moment-number">01 / A LITTLE PRESENCE</span><h3>Room for the work.</h3><p>He stands on the window you’re working in. Play some music and the headphones go on. Pick him up and throw him; he lands on his feet. Late at night he dozes off, and he dresses for the season.</p></article>
+<article><span class="moment-number">02 / A LITTLE SPACE</span><h3>Sit together. Breathe.</h3><p>Sit with Me for 25 quiet minutes, a small candle lit beside him. Or one guided minute of breathing. No streaks. No score. End it whenever you like.</p></article>
+<article><span class="moment-number">03 / A LITTLE PERSPECTIVE</span><h3>A thought that stays.</h3><p>Keep the lines that find you at the right moment. Copy one as a picture, or save a GIF of him, for someone who might need it.</p></article>
 </div></section>
-<section class="agent-section wrap"><div><p class="eyebrow">WHEN YOU WORK WITH CLAUDE CODE OR CODEX</p><h2>Let him keep an eye<br>on things.</h2><p>Rick shows when your coding agent is working, needs your attention, or has finished a turn. Each session keeps its own status, so one project can’t hide another’s request.</p><p class="fine">Optional. Rick is good company all on his own.</p></div><div class="status-samples" aria-label="Rick’s agent states"><div><img src="working.png" width="52" height="76" alt=""><span><strong>Working</strong><small>A little space to step away.</small></span></div><div><img src="waiting.png" width="52" height="76" alt=""><span><strong>Needs you</strong><small>Your attention has a place to land.</small></span></div><div><img src="idle.png" width="52" height="76" alt=""><span><strong>Ready for your review</strong><small>The turn is finished. You decide what’s next.</small></span></div></div></section>
-<section class="install-section" id="install" aria-labelledby="install-title"><div class="wrap install-inner"><div><p class="eyebrow">A SMALL ARRIVAL</p><h2 id="install-title">Make a little room<br>for Rick.</h2><p>Open Terminal on your Mac, paste this line, and press Return. He’ll appear in the bottom-right corner.</p><p class="fine">macOS with Xcode Command Line Tools. Builds on your Mac.</p></div><div class="install-steps"><div class="command-box"><span class="command-label">TERMINAL</span><code id="install-command">curl -fsSL https://rick-buddy.netlify.app/install.sh | sh</code><button type="button" class="copy" data-copy="install-command">Copy install command</button><p id="copy-status" role="status"></p></div><p class="install-note">Already have Rick? Run the same command once to repair older installs and bring him up to date. Your saved preferences and edited lines stay.</p><details><summary>First time using Terminal?</summary><p>Press ⌘ Space, type <strong>Terminal</strong>, and press Return. Paste the command above and press Return again.</p><p>If your Mac asks for developer tools, run <code>xcode-select --install</code>, finish that installation, then run Rick’s command again.</p></details><details><summary>How do I connect Claude Code or Codex?</summary><p>The installer asks if Claude Code is on your Mac. Say yes, then open a new Claude Code session. You can also connect later through Rick’s menu bar head → Settings → Follow Claude Code.</p><p>For Codex coding tasks, choose Settings → Follow Codex. In Codex, open <code>/hooks</code> to review and trust Rick’s hooks, then start a new session. This follows Codex tasks; regular ChatGPT browser conversations are not connected.</p></details><details><summary>What stays on my Mac?</summary><p>Your saved thoughts, preferences, and agent status stay local. Rick’s hooks keep only a shortened session identifier, project folder name, and status. They don’t save your prompts, code, or transcripts. The app contacts GitHub to check for and download updates.</p></details><details><summary>How do I quiet or remove him?</summary><p>Click his menu bar head for a quiet hour, or open Settings to change chatter, size, text size, and startup behavior.</p><p>To remove the source-installed app, run <code>~/.rubin-buddy/uninstall.sh</code>. This removes Rick, his saved data, and his own Claude hooks.</p></details></div></div></section>
+
+<section class="agent-section wrap" aria-labelledby="agent-title">
+ <div class="agent-copy">
+  <p class="eyebrow">WHEN YOU WORK WITH CLAUDE CODE OR CODEX</p>
+  <h2 id="agent-title">Let him keep an eye<br>on things.</h2>
+  <p>Rick shows when your coding agent is working, needs you, or has finished a turn. Each session keeps its own status and its own small timeline, so one project can’t hide another’s request.</p>
+  <ul class="status-samples" aria-label="Rick’s agent states">
+   <li><img src="working.png" width="52" height="76" alt=""><span><strong><i class="chip t-work" aria-hidden="true"></i>Working</strong><small>A little space to step away.</small></span></li>
+   <li><img src="waiting.png" width="52" height="76" alt=""><span><strong><i class="chip t-need" aria-hidden="true"></i>Needs you</strong><small>A knock, and the name of the project.</small></span></li>
+   <li><img src="idle.png" width="52" height="76" alt=""><span><strong><i class="chip t-ready" aria-hidden="true"></i>Ready for your review</strong><small>The turn is finished. You decide what’s next.</small></span></li>
+  </ul>
+  <p class="fine">Optional. Rick is good company all on his own. His hooks keep a shortened session id, the project folder name, and its status. Never your prompts, code, or transcripts.</p>
+ </div>
+ <figure class="panel-figure">
+  <div class="panel">
+   <div class="panel-head"><img src="icon.png" width="16" height="16" alt=""><strong>Rick</strong><span class="panel-quiet">Three sessions</span></div>
+   <p class="panel-label">SESSIONS · LAST HOUR</p>
+   <ul class="sessions">
+    <li>
+     <div class="session-top"><strong>the-album</strong><span class="session-state s-need">Needs you</span><span class="take" aria-hidden="true">Take me there</span></div>
+     <div class="timeline" role="img" aria-label="the-album over the last hour: working, a short pause, working, then needs you"><i class="t-work" style="flex:5"></i><i class="t-quiet" style="flex:1"></i><i class="t-work" style="flex:4"></i><i class="t-need" style="flex:1.2"></i></div>
+    </li>
+    <li>
+     <div class="session-top"><strong>website</strong><span class="session-state s-work">Working · 2 helpers</span></div>
+     <div class="timeline" role="img" aria-label="website over the last hour: quiet, ready, then working"><i class="t-quiet" style="flex:3"></i><i class="t-ready" style="flex:2"></i><i class="t-work" style="flex:6"></i></div>
+    </li>
+    <li>
+     <div class="session-top"><strong>notes</strong><span class="session-state s-ready">Ready for review</span></div>
+     <div class="timeline" role="img" aria-label="notes over the last hour: working, needs you, working, then ready"><i class="t-work" style="flex:2"></i><i class="t-need" style="flex:1"></i><i class="t-work" style="flex:3"></i><i class="t-ready" style="flex:5"></i></div>
+    </li>
+   </ul>
+   <div class="timeline-scale" aria-hidden="true"><span>An hour ago</span><span>Now</span></div>
+   <p class="panel-thought">“Begin badly. Begin anyway.”</p>
+   <div class="panel-foot" aria-hidden="true"><span>A breath</span><span>Sit with me</span><span>Saved thoughts</span></div>
+  </div>
+  <figcaption>A sketch of the 2.0 companion panel.</figcaption>
+ </figure>
+</section>
+
+<section class="install-section" id="install" aria-labelledby="install-title">
+ <div class="wrap">
+  <div class="install-head">
+   <p class="eyebrow">A SMALL ARRIVAL</p>
+   <h2 id="install-title">Make a little room<br>for Rick.</h2>
+   <p>One line on either computer. He builds himself on your machine, so you can read exactly what you’re installing. No account. No admin.</p>
+  </div>
+  <div class="install-cols">
+   <article class="install-col" data-col="mac" aria-labelledby="install-mac">
+    <h3 id="install-mac">Mac</h3>
+    <p class="install-req">macOS with the Xcode Command Line Tools</p>
+    <p>Open Terminal, paste this line, and press Return. He’ll appear in the bottom-right corner.</p>
+    <div class="cmd">
+     <div class="cmd-head"><p class="cmd-label">Terminal</p><button type="button" class="copy" data-copy="cmd-mac-2" data-status="status-mac-2" data-paste="Terminal" aria-label="Copy the Mac install command">Copy</button></div>
+     <code id="cmd-mac-2">curl -fsSL <span class="nb">https://rick-buddy.netlify.app</span><wbr>/install.sh | sh</code>
+     <p class="copy-status" id="status-mac-2" role="status"></p>
+    </div>
+    <div class="cmd cmd-quiet">
+     <div class="cmd-head"><p class="cmd-label">Or with Homebrew</p><button type="button" class="copy" data-copy="cmd-brew" data-status="status-brew" data-paste="Terminal" aria-label="Copy the Homebrew install command">Copy</button></div>
+     <code id="cmd-brew">brew install gitmealez/rick/rick</code>
+     <p class="copy-status" id="status-brew" role="status"></p>
+    </div>
+    <p class="install-small">Already have Rick? Run the install line once more to bring him up to date. Your preferences and edited lines stay.</p>
+    <p class="install-small">To remove him later: <code>~/.rubin-buddy/uninstall.sh</code></p>
+   </article>
+   <article class="install-col" data-col="windows" aria-labelledby="install-windows">
+    <h3 id="install-windows">Windows</h3>
+    <p class="install-req">Windows 10 or 11 · No admin needed</p>
+    <p>Open PowerShell, paste this line, and press Enter. He builds on your PC with the C# compiler that comes with Windows, then settles in with a small tray icon.</p>
+    <div class="cmd">
+     <div class="cmd-head"><p class="cmd-label">PowerShell</p><button type="button" class="copy" data-copy="cmd-windows-2" data-status="status-windows-2" data-paste="PowerShell" aria-label="Copy the Windows install command">Copy</button></div>
+     <code id="cmd-windows-2">irm <span class="nb">https://rick-buddy.netlify.app</span><wbr>/install.ps1 | iex</code>
+     <p class="copy-status" id="status-windows-2" role="status"></p>
+    </div>
+    <p class="install-small">He follows Claude Code on Windows, too. Open a new Claude Code session after he arrives.</p>
+    <p class="install-small">To remove him later: Settings &rsaquo; Apps &rsaquo; Rick, or <code>powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Rick\uninstall.ps1"</code></p>
+   </article>
+  </div>
+  <div class="faq">
+   <h3 class="faq-title">A few questions</h3>
+   <div class="faq-list">
+    <details><summary>First time using Terminal?</summary><p>Press ⌘ Space, type <strong>Terminal</strong>, and press Return. Paste the Mac line and press Return again.</p><p>If your Mac asks for developer tools, run <code>xcode-select --install</code>, finish that installation, then run Rick’s line again.</p></details>
+    <details><summary>First time using PowerShell?</summary><p>Press the Windows key, type <strong>PowerShell</strong>, and press Enter. Paste the Windows line with Ctrl+V or a right-click, then press Enter again.</p><p>The regular window is right. Rick installs just for you, so there’s no need to run anything as administrator. The first build takes a moment; he appears when it’s done.</p></details>
+    <details><summary>How do I connect Claude Code or Codex?</summary><p>The first time he runs, a short welcome asks what he should follow. Choose Claude Code, then open a new Claude Code session. On Mac you can change this later from his menu bar head → Settings.</p><p>For Codex coding tasks, choose Follow Codex. In Codex, open <code>/hooks</code> to review and trust Rick’s hooks, then start a new session. This follows Codex tasks; regular ChatGPT browser conversations are not connected.</p><p>On Windows, the installer asks about Claude Code, and Follow Claude Code and Follow Codex live in his tray menu.</p></details>
+    <details><summary>What stays on my Mac or PC?</summary><p>Rick lives in your own user folder: <code>~/.rubin-buddy</code> on Mac, <code>%LOCALAPPDATA%\Rick</code> on Windows. Nothing is installed system-wide.</p><p>Your saved thoughts, preferences, and agent status stay on your computer. Rick’s hooks keep only a shortened session identifier, the project folder name, its status, and a few times for the timeline. They don’t save your prompts, code, or transcripts. The app contacts GitHub to check for and download updates.</p></details>
+    <details><summary>How do I quiet or remove him?</summary><p>On Mac, click his menu bar head for a quiet hour, or open Settings to change chatter, size, text size, and startup. On Windows, the same choices live in his tray icon.</p><p>To remove him from a Mac, run <code>~/.rubin-buddy/uninstall.sh</code>. This removes Rick, his saved data, and his own Claude hooks. Installed with Homebrew? Run <code>$(brew --prefix)/opt/rick/libexec/hooks.sh --remove</code> if he follows Claude Code, then <code>brew uninstall rick</code>.</p><p>To remove him from Windows, use Settings &rsaquo; Apps &rsaquo; Rick, choose Uninstall Rick in his tray menu, or run this in PowerShell: <code>powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Rick\uninstall.ps1"</code>. The bypass applies to that one run only; Windows blocks scripts run by path otherwise. It removes Rick, his saved data, and his own hooks.</p></details>
+   </div>
+  </div>
+ </div>
+</section>
+
 <section class="closing wrap"><p>Make your thing.<br><em>He’ll be here.</em></p><img src="seated.png" alt="Rick sitting quietly" width="78" height="114"></section>
 </main>
-<footer class="wrap"><span>Rick · A little company for the work.</span><div><a href="https://github.com/Gitmealez/rubin-buddy">Source</a><a href="https://github.com/Gitmealez/rubin-buddy/issues/new?template=suggest-a-line.md">Suggest a line</a><a href="mailto:gonzalezot16@gmail.com">Say hello</a></div><p>Rick-Rubin-inspired homage. Original character lines. Not affiliated with Rick Rubin.</p></footer>
+<footer class="wrap"><span>Rick 2.0 · A little company for the work.</span><div><a href="https://github.com/Gitmealez/rubin-buddy">Source</a><a href="https://github.com/Gitmealez/rubin-buddy/issues/new?template=suggest-a-line.md">Suggest a line</a><a href="mailto:gonzalezot16@gmail.com">Say hello</a></div><p>Rick-Rubin-inspired homage. Original character lines. Not affiliated with Rick Rubin.</p></footer>
 </body>
 </html>

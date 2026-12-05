@@ -5,7 +5,7 @@
   command = "node build-site.js"
   # Deploy only when the site itself changed — every app release otherwise
   # produced two identical deploys (the push and CI's bump commit).
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- site/ netlify.toml frames/ build-site.js install.sh"
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- site/ netlify.toml frames/ build-site.js install.sh windows/install.ps1"
 
 [[headers]]
   for = "/*"
@@ -13,6 +13,12 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "no-referrer"
     X-Frame-Options = "SAMEORIGIN"
+
+[[headers]]
+  for = "/install.ps1"
+  [headers.values]
+    Content-Type = "text/plain; charset=utf-8"
+    Cache-Control = "no-cache"
 
 [[headers]]
   for = "/install.sh"

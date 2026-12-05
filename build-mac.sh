@@ -15,7 +15,7 @@ OUT="dist/Rick.app"
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
 for arch in arm64 x86_64; do
-    swiftc -O -target "$arch-apple-macos13.0" Buddy.swift -o "dist/buddy-$arch"
+    swiftc -O -wmo -target "$arch-apple-macos13.0" Sources/*.swift -o "dist/buddy-$arch"
 done
 lipo -create dist/buddy-arm64 dist/buddy-x86_64 -output "$OUT/Contents/MacOS/buddy"
 rm -f dist/buddy-arm64 dist/buddy-x86_64

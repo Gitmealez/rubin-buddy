@@ -22,8 +22,15 @@ set -eu
 main() {
 
 REPO="Gitmealez/rubin-buddy"
-BRANCH="main"
 DEST="$HOME/.rubin-buddy"
+# The update channel: "main" for everyone, "beta" for people who opted in from
+# his menu (or RUBIN_BRANCH=beta on the install line). Remembered in a file so
+# the in-app updater and every later reinstall stay on the same channel.
+BRANCH="${RUBIN_BRANCH:-}"
+if [ -z "$BRANCH" ] && [ -f "$DEST/channel" ]; then
+    BRANCH="$(tr -cd "a-z0-9-" < "$DEST/channel")"
+fi
+case "$BRANCH" in beta) : ;; *) BRANCH="main" ;; esac
 LABEL="co.desklify.rubinbuddy"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/rubin-buddy.log"
@@ -68,7 +75,7 @@ curl -fsSL "https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH" \
     | tar xz -C "$TMP" || die "Download failed. Is the repo public and the branch '$BRANCH' correct?"
 
 SRC="$TMP/$(ls "$TMP" | head -1)"
-for required in Buddy.swift session-event.py lines.txt VERSION frames/manifest.json; do
+for required in Sources/main.swift session-event.py lines.txt VERSION frames/manifest.json; do
     [ -e "$SRC/$required" ] || die "Download looks incomplete — no $required."
 done
 
@@ -77,7 +84,9 @@ VERSION="$(tr -d ' \n' < "$SRC/VERSION")"
 # --- build ------------------------------------------------------------------
 
 say "Building $VERSION (this takes a few seconds)..."
-( cd "$SRC" && swiftc -O Buddy.swift -o buddy ) || die "Build failed."
+# Every file in Sources/ is one module; -wmo optimises them as a whole, the way
+# the single Buddy.swift used to be.
+( cd "$SRC" && swiftc -O -wmo Sources/*.swift -o buddy ) || die "Build failed."
 
 # --- install ----------------------------------------------------------------
 #
@@ -88,6 +97,7 @@ say "Building $VERSION (this takes a few seconds)..."
 # directory entry, so a running copy keeps its original inode and stays valid.
 
 mkdir -p "$DEST"
+if [ "$BRANCH" = "beta" ]; then printf "beta" > "$DEST/channel"; else rm -f "$DEST/channel"; fi
 
 rm -rf "$DEST/.frames.new" "$DEST/.frames.old"
 cp -R "$SRC/frames" "$DEST/.frames.new"

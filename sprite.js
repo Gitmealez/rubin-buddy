@@ -638,6 +638,45 @@ const slumped = (extra) => shiftBand(sitting, 0, SIT_HEAD_END, 2 + extra);
 const Z = ['wwww', '..w.', '.w..', 'wwww'];
 const z = ['ww', 'ww'];
 
+// --- 2.0: hello, a knock, and the helpers -------------------------------------
+// A wave: the right arm comes up beside the dome, open palm, rocking side to
+// side. He waves when there is news for you, and when you come back.
+const raisedArm = (rows) => {
+  let out = rows;
+  for (let y = 14; y <= 22; y++) out = stamp(out, 19, y, ['bb']);  // that arm leaves his side
+  for (let y = 7; y <= 13; y++) out = stamp(out, 20, y, ['nn']);   // forearm up past the beard
+  return out;
+};
+const PALM = ['kkkk', 'kssk', 'kssk', 'kssk', '.nn.'];
+const waving = (dx) => stamp(raisedArm(standing), 19 + dx, 2, PALM);
+
+// A knock on the glass: shades up, looking right at you, a fist raised and
+// tapping toward the screen. For an agent asking permission.
+const knockBase = raisedArm(wearing(3, 'open'));
+const FIST = ['kkkk', 'kssk', 'kssk', '.nn.'];
+const knockReady = stamp(knockBase, 19, 3, FIST);
+const knockTap = stamp(stamp(knockBase, 19, 7, ['nn'].map((r) => r)), 19, 4, FIST);
+const TAP = [mark(23, 3, ['r']), mark(23, 6, ['r']), mark(18, 2, ['r'])];
+
+// A helper: a little apprentice in a Claude-orange cap, one for every subagent
+// an agent has running. Drawn in its own window beside him, several at a time,
+// so it sits bottom-left of the canvas with its feet on his ground line.
+const HELPER = [
+  '..RRRR..',
+  '.RrrrrR.',
+  'kRRRRRRk',
+  'kssssssk',
+  'kfllfllk',
+  'kswwwwsk',
+  '.kwwwwk.',
+  'knwwwwnk',
+  'ksbwwbsk',
+  '.kbbbbk.',
+  '.kk..kk.',
+];
+const helperAt = (lift) => stamp(blank(), 0, 20 - lift, lift ? [...HELPER.slice(0, 10), '.kk..kk.', '.kk..kk.'] : HELPER);
+const helperCarry = stamp(helperAt(0), 0, 26, ['rr......']);
+
 // --- animations -------------------------------------------------------------
 // `next`      animation to settle into once a one-shot finishes; null loops.
 // `shades`    where the shades are once this animation ends: 'up' or 'down'.
@@ -1032,6 +1071,46 @@ const ANIMATIONS = {
     frames: [{ rows: crouch, hold: 5 }],
   },
   land: { next: 'idle', internal: true, shades: 'down', frames: BARE.land },
+  // 2.0. A wave hello: when there is news, and when you come back.
+  wave: {
+    next: 'idle',
+    shades: 'down',
+    frames: [
+      { rows: waving(0), hold: 7 },
+      { rows: waving(1), hold: 7 },
+      { rows: waving(0), hold: 7 },
+      { rows: waving(1), hold: 7 },
+      { rows: waving(0), hold: 10 },
+      { rows: standing, hold: 4 },
+    ],
+  },
+  // An agent is asking permission: shades up, a knock on the glass.
+  knock: {
+    next: 'look',
+    internal: true,
+    shades: 'up',
+    frames: [
+      { rows: knockReady, hold: 6 },
+      { rows: knockTap, hold: 4, marks: TAP },
+      { rows: knockReady, hold: 4 },
+      { rows: knockTap, hold: 4, marks: TAP },
+      { rows: knockReady, hold: 8 },
+      { rows: knockTap, hold: 4, marks: TAP },
+      { rows: knockReady, hold: 14 },
+    ],
+  },
+  // A subagent at work, in its own small window beside him.
+  helper: {
+    next: null,
+    internal: true,
+    shades: 'down',
+    frames: [
+      { rows: helperAt(0), hold: 12 },
+      { rows: helperCarry, hold: 6 },
+      { rows: helperAt(0), hold: 12 },
+      { rows: helperAt(1), hold: 6 },
+    ],
+  },
 };
 
 // --- menu bar icon ----------------------------------------------------------

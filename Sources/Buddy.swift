@@ -1,1013 +1,8 @@
-// Rick-Rubin-inspired 8-bit desktop buddy.
-//
-// A borderless, transparent, always-on-top window that sits on the desktop,
-// reacts to what Claude Code is doing, and occasionally says something. Lives in
-// the menu bar; no Dock icon.
-//
-// Drag him anywhere; click him for a nod and a line; right-click him or use the
-// menu bar icon for settings.
-//
-// Build:  swiftc -O Buddy.swift -o buddy
-// Run:    ./buddy [framesDir] [scale]
-
 import AppKit
 import CoreAudio
 import Darwin
 import ImageIO
 import UniformTypeIdentifiers
-
-// A separate suite lets integration checks run without touching a user's Rick.
-let appDirectory = Bundle.main.bundleURL.pathExtension == "app"
-    ? (Bundle.main.resourceURL ?? Bundle.main.bundleURL) : Bundle.main.bundleURL
-
-let preferences: UserDefaults = ProcessInfo.processInfo.environment["RUBIN_PREFS_SUITE"]
-    .flatMap { UserDefaults(suiteName: $0) } ?? .standard
-
-struct AgentSession: Codable {
-    let id: String
-    let project: String
-    let phase: String
-    let detail: String
-    let updated: Double
-    let event: String
-    let provider: String?
-    /// When a command last failed in this session, and when one last worked
-    /// after failing — written by session-event.py.
-    var failedAt: Double? = nil
-    var recoveredAt: Double? = nil
-    var agentName: String { provider == "codex" ? "Codex" : "Claude" }
-
-    func effectivePhase(at now: Double) -> String {
-        // Silence is not evidence of completion. Keep an unresolved wait until
-        // that session resumes/ends; label stale work as unknown rather than done.
-        if phase == "working", now - updated > 1800 { return "unknown" }
-        return phase
-    }
-
-    static func ordered(_ sessions: [AgentSession], at now: Double,
-                        acknowledged: [String: Double]) -> [AgentSession] {
-        let priority = ["waiting": 5, "ready": 4, "working": 3, "unknown": 2, "idle": 1]
-        return sessions.filter {
-            $0.phase != "ended" && now - $0.updated < 7 * 86400
-                && ($0.phase != "ready" || (acknowledged[$0.id] ?? 0) < $0.updated)
-        }.sorted {
-            let a = priority[$0.effectivePhase(at: now)] ?? 0
-            let b = priority[$1.effectivePhase(at: now)] ?? 0
-            return a == b ? $0.updated > $1.updated : a > b
-        }
-    }
-}
-
-final class CompanionPanel: NSViewController {
-    let statusLabel = NSTextField(wrappingLabelWithString: "Keeping you company")
-    let detailLabel = NSTextField(wrappingLabelWithString: "")
-    let thoughtLabel = NSTextField(wrappingLabelWithString: "")
-    let focusButton = NSButton(title: "Sit with me · 25 minutes", target: nil, action: nil)
-    let breathButton = NSButton(title: "Take a breath · 1 minute", target: nil, action: nil)
-    let keepButton = NSButton(title: "Keep this thought", target: nil, action: nil)
-    let quietButton = NSButton(title: "A little quiet · 1 hour", target: nil, action: nil)
-    let reviewButton = NSButton(title: "Clear reviewed completions", target: nil, action: nil)
-    let noticeLabel = NSTextField(wrappingLabelWithString: "")
-    var onAction: ((String) -> Void)?
-    var icon: NSImage?
-
-    override func loadView() {
-        let surface = NSVisualEffectView()
-        surface.material = .popover
-        surface.state = .active
-        view = surface
-        let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 11
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        surface.addSubview(stack)
-        NSLayoutConstraint.activate([
-            surface.widthAnchor.constraint(equalToConstant: 346),
-            stack.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 22),
-            stack.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -22),
-            stack.topAnchor.constraint(equalTo: surface.topAnchor, constant: 20),
-            stack.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -20),
-        ])
-        let title = NSTextField(labelWithString: "Rick")
-        title.font = NSFont(name: "Georgia", size: 26) ?? .systemFont(ofSize: 26)
-        let subtitle = NSTextField(labelWithString: "A little company for the work.")
-        subtitle.textColor = .secondaryLabelColor
-        let heading = NSStackView(views: [title, subtitle])
-        heading.orientation = .vertical
-        heading.alignment = .leading
-        let sprite = NSImageView()
-        sprite.image = icon
-        sprite.imageScaling = .scaleProportionallyUpOrDown
-        let aspect = icon.map { $0.size.height / max(1, $0.size.width) } ?? (51.0 / 39.0)
-        sprite.widthAnchor.constraint(equalToConstant: 39).isActive = true
-        sprite.heightAnchor.constraint(equalToConstant: 39 * aspect).isActive = true
-        let top = NSStackView(views: [sprite, heading])
-        top.spacing = 14
-        stack.addArrangedSubview(top)
-        func add(_ child: NSView) {
-            stack.addArrangedSubview(child)
-            child.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-        }
-        func line() { let rule = NSBox(); rule.boxType = .separator; add(rule) }
-        line()
-        statusLabel.font = .systemFont(ofSize: 14, weight: .medium)
-        detailLabel.font = .systemFont(ofSize: 12)
-        detailLabel.textColor = .secondaryLabelColor
-        add(statusLabel); add(detailLabel)
-        thoughtLabel.font = NSFont(name: "Georgia", size: 19) ?? .systemFont(ofSize: 19)
-        add(thoughtLabel)
-        func action(_ button: NSButton, _ name: String) {
-            button.identifier = NSUserInterfaceItemIdentifier(name)
-            let symbols = ["keep":"bookmark", "picture":"photo.on.rectangle", "focus":"sun.max", "breath":"wind", "quiet":"moon", "review":"checkmark"]
-            if let symbol = symbols[name] { button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil); button.imagePosition = .imageLeading }
-            button.target = self; button.action = #selector(clicked(_:))
-            button.bezelStyle = .rounded
-            button.controlSize = .large
-            button.alignment = .left
-            add(button)
-        }
-        action(keepButton, "keep")
-        action(NSButton(title: "Copy picture to share", target: nil, action: nil), "picture")
-        line()
-        action(focusButton, "focus")
-        action(breathButton, "breath")
-        action(quietButton, "quiet")
-        action(reviewButton, "review")
-        let footer = NSStackView()
-        footer.distribution = .fillEqually
-        for (label, name) in [("Saved thoughts", "saved"), ("Settings", "settings")] {
-            let button = NSButton(title: label, target: self, action: #selector(clicked(_:)))
-            button.identifier = NSUserInterfaceItemIdentifier(name)
-            button.bezelStyle = .rounded
-            footer.addArrangedSubview(button)
-        }
-        add(footer)
-        noticeLabel.font = .systemFont(ofSize: 12)
-        noticeLabel.textColor = .secondaryLabelColor
-        add(noticeLabel)
-    }
-
-    @objc private func clicked(_ sender: NSButton) {
-        if let name = sender.identifier?.rawValue { onAction?(name) }
-    }
-}
-
-let PAPER = NSColor(srgbRed: 0.965, green: 0.953, blue: 0.925, alpha: 1)  // beard white
-let INK = NSColor(srgbRed: 0.090, green: 0.071, blue: 0.059, alpha: 1)  // outline
-
-// MARK: - Single instance
-
-/// Held for the process lifetime; the flock releases when we exit, however we go.
-var instanceLockDescriptor: Int32 = -1
-
-/// Two of him on screen is confusing, and both copies would fight over the same
-/// state file and saved position. Cheaper to refuse than to coordinate: an
-/// advisory flock that the kernel drops for us on exit, so a crash can't leave a
-/// stale lock behind the way a pidfile would.
-func acquireInstanceLock(at directory: URL) -> Bool {
-    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    let path = directory.appendingPathComponent(".lock").path
-    let fd = open(path, O_CREAT | O_RDWR, 0o644)
-    guard fd >= 0 else { return true }  // can't lock: better to run than not to
-    if flock(fd, LOCK_EX | LOCK_NB) != 0 {
-        close(fd)
-        return false
-    }
-    instanceLockDescriptor = fd
-    return true
-}
-
-// MARK: - Geometry
-
-/// One sprite pixel, in points, such that it covers a whole number of *device*
-/// pixels. At fractional scales an unsnapped size makes some sprite pixels 4
-/// device pixels wide and others 5, which reads as a wobble on straight edges.
-func snappedPixelSize(scale: Double, screen: NSScreen?) -> Double {
-    let backing = Double(screen?.backingScaleFactor ?? 2.0)
-    let devicePixels = max(1.0, (scale * backing).rounded())
-    return devicePixels / backing
-}
-
-// MARK: - Updates
-
-/// Checks the repo's VERSION file and reinstalls when it's newer.
-///
-/// Pinned to one repo and one file over HTTPS. The heavy lifting is in
-/// install.sh, which builds from source and only replaces the running copy once
-/// the build succeeds — so a broken commit upstream can't leave you with a
-/// buddy that won't start.
-enum Updater {
-    static let repo = "Gitmealez/rubin-buddy"
-    static let branch = "main"
-
-    /// The contents API, not raw.githubusercontent.com. Raw serves a cached copy
-    /// for about five minutes — irrelevant for the periodic check, but it makes a
-    /// manual "Check for Updates" report the old version right after a release.
-    /// The API is uncached; 60 requests/hour unauthenticated is far more than a
-    /// six-hourly poll needs.
-    static var versionURL: URL {
-        URL(string: "https://api.github.com/repos/\(repo)/contents/VERSION?ref=\(branch)")!
-    }
-    /// Falls back here if the API is unreachable or rate-limited.
-    static var versionFallbackURL: URL {
-        URL(string: "https://raw.githubusercontent.com/\(repo)/\(branch)/VERSION")!
-    }
-    static var installerURL: URL {
-        URL(string: "https://rick-buddy.netlify.app/install.sh")!
-    }
-
-    /// Numeric compare, so 1.10.0 correctly beats 1.9.0 — a plain string
-    /// comparison gets that backwards.
-    static func isNewer(_ remote: String, than local: String) -> Bool {
-        func parts(_ s: String) -> [Int] {
-            s.split(separator: ".").map { Int($0.filter(\.isNumber)) ?? 0 }
-        }
-        let (r, l) = (parts(remote), parts(local))
-        for i in 0..<max(r.count, l.count) {
-            let a = i < r.count ? r[i] : 0
-            let b = i < l.count ? l[i] : 0
-            if a != b { return a > b }
-        }
-        return false
-    }
-
-    private static func fetch(_ url: URL, api: Bool, _ done: @escaping (String?) -> Void) {
-        var request = URLRequest(url: url)
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        request.timeoutInterval = 15
-        if api {
-            // Hands back the file's bytes instead of JSON with base64 in it.
-            request.setValue("application/vnd.github.raw", forHTTPHeaderField: "Accept")
-        }
-        URLSession.shared.dataTask(with: request) { data, response, _ in
-            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            guard code == 200,
-                let text = data.flatMap({ String(data: $0, encoding: .utf8) })?
-                    .trimmingCharacters(in: .whitespacesAndNewlines),
-                !text.isEmpty, text.first?.isNumber == true
-            else {
-                done(nil)
-                return
-            }
-            done(text)
-        }.resume()
-    }
-
-    static func fetchLatest(_ done: @escaping (String?) -> Void) {
-        fetch(versionURL, api: true) { viaAPI in
-            if let viaAPI {
-                DispatchQueue.main.async { done(viaAPI) }
-                return
-            }
-            fetch(versionFallbackURL, api: false) { viaRaw in
-                DispatchQueue.main.async { done(viaRaw) }
-            }
-        }
-    }
-
-    /// Runs the installer detached. It stops the old copy and starts the new
-    /// one itself, so this process is expected to die partway through — which
-    /// is why it must not be a child that dies with us.
-    /// Runs the installer detached. Success normally kills this very process
-    /// (the installer replaces and restarts us), so the termination handler
-    /// firing with a bad status — or at all, in a process still alive — means
-    /// the update failed and someone should hear about it.
-    ///
-    /// Downloaded to a file first, never `curl | sh`: piping executes the
-    /// script as it streams, and a dropped connection mid-transfer would run a
-    /// truncated prefix of it. RUBIN_AUTO=1 tells the installer it's running
-    /// headless so it must never prompt.
-    static var installerTask: Process?
-
-    static func runInstaller(onFailure: @escaping (String) -> Void) {
-        let tmp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("rubin-buddy-install-\(getpid()).sh")
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/bin/sh")
-        task.arguments = [
-            "-c",
-            "curl -fsSL '\(installerURL.absoluteString)' -o '\(tmp.path)' "
-                + "&& RUBIN_AUTO=1 sh '\(tmp.path)'; s=$?; rm -f '\(tmp.path)'; exit $s",
-        ]
-        task.standardOutput = FileHandle.nullDevice
-        task.standardError = FileHandle.nullDevice
-        task.standardInput = FileHandle.nullDevice
-        task.terminationHandler = { finished in
-            installerTask = nil
-            if finished.terminationStatus != 0 {
-                DispatchQueue.main.async {
-                    onFailure("Update failed. Run ~/.rubin-buddy/update.sh in Terminal.")
-                }
-            }
-        }
-        do {
-            try task.run()
-            installerTask = task
-        } catch {
-            onFailure("Couldn't start the update.")
-        }
-    }
-}
-
-// MARK: - Login item
-
-/// The launchd agent that starts him at login. Toggled from the menu bar.
-enum LoginItem {
-    static let label = "co.desklify.rubinbuddy"
-
-    static var plistURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/LaunchAgents/\(label).plist")
-    }
-
-    static var isEnabled: Bool {
-        FileManager.default.fileExists(atPath: plistURL.path)
-    }
-
-    private static func launchctl(_ args: [String]) {
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-        task.arguments = args
-        task.standardOutput = FileHandle.nullDevice
-        task.standardError = FileHandle.nullDevice
-        try? task.run()
-        task.waitUntilExit()
-    }
-
-    static func setEnabled(_ on: Bool, executable: String, logPath: String) {
-        let domain = "gui/\(getuid())"
-        guard on else {
-            // Deliberately no `bootout`: disabling "start at login" shouldn't
-            // also kill the copy that's running right now. Removing the plist
-            // is enough to stop it loading next login.
-            try? FileManager.default.removeItem(at: plistURL)
-            launchctl(["disable", "\(domain)/\(label)"])
-            return
-        }
-
-        let plist: [String: Any] = [
-            "Label": label,
-            "ProgramArguments": [executable],
-            "RunAtLoad": true,
-            // Restart him after a crash; menu Quit exits 0 and stays quit.
-            "KeepAlive": ["SuccessfulExit": false],
-            "ProcessType": "Interactive",
-            "StandardErrorPath": logPath,
-        ]
-        try? FileManager.default.createDirectory(
-            at: plistURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if let data = try? PropertyListSerialization.data(
-            fromPropertyList: plist, format: .xml, options: 0)
-        {
-            try? data.write(to: plistURL)
-        }
-        launchctl(["enable", "\(domain)/\(label)"])
-        // Fails harmlessly if the job is already bootstrapped this session.
-        launchctl(["bootstrap", domain, plistURL.path])
-    }
-}
-
-// MARK: - Frame loading
-
-struct Frame {
-    let image: NSImage
-    let hold: Int
-    /// The same frame wearing each seasonal outfit, where his dome shows.
-    let outfits: [String: NSImage]
-
-    func image(wearing outfit: String?) -> NSImage {
-        outfit.flatMap { outfits[$0] } ?? image
-    }
-}
-
-struct Animation {
-    let frames: [Frame]
-    /// Animation to settle into once this one finishes a cycle; nil loops.
-    let next: String?
-    /// Where the shades sit when this animation ends: "up" or "down".
-    let shades: String
-    /// Where they sat when it started. Only differs for transitions.
-    let from: String
-    let isTransition: Bool
-    /// A step the app plays on its way somewhere else (a hop, the headphones
-    /// going on). Kept out of the Pose menu.
-    let isInternal: Bool
-}
-
-struct SpriteSet {
-    let pixelWidth: Int
-    let pixelHeight: Int
-    /// Image rows below the ground line his feet stand on.
-    let baseline: Int
-    /// Image rows above his head kept clear for marks and hats.
-    let headroom: Int
-    let animations: [String: Animation]
-    let menuIcon: NSImage?
-
-    init(framesDir: URL) throws {
-        func fail(_ message: String) -> NSError {
-            NSError(domain: "buddy", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
-        }
-
-        let data = try Data(contentsOf: framesDir.appendingPathComponent("manifest.json"))
-        guard
-            let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let width = root["width"] as? Int,
-            let height = root["height"] as? Int,
-            let anims = root["animations"] as? [String: [String: Any]]
-        else { throw fail("malformed manifest.json") }
-
-        var loaded: [String: Animation] = [:]
-        for (name, spec) in anims {
-            guard let frames = spec["frames"] as? [[String: Any]] else {
-                throw fail("\(name): no frames")
-            }
-            let parsed = try frames.map { entry -> Frame in
-                guard
-                    let file = entry["file"] as? String,
-                    let hold = entry["hold"] as? Int,
-                    let image = NSImage(contentsOf: framesDir.appendingPathComponent(file))
-                else { throw fail("\(name): bad frame") }
-                var outfits: [String: NSImage] = [:]
-                for (outfit, file) in entry["outfits"] as? [String: String] ?? [:] {
-                    outfits[outfit] = NSImage(contentsOf: framesDir.appendingPathComponent(file))
-                }
-                return Frame(image: image, hold: hold, outfits: outfits)
-            }
-            let shades = spec["shades"] as? String ?? "down"
-            loaded[name] = Animation(
-                frames: parsed,
-                next: spec["next"] as? String,
-                shades: shades,
-                from: spec["from"] as? String ?? shades,
-                isTransition: spec["transition"] as? Bool ?? false,
-                isInternal: spec["internal"] as? Bool ?? false)
-        }
-
-        self.pixelWidth = width
-        self.pixelHeight = height
-        self.baseline = root["baseline"] as? Int ?? 2
-        self.headroom = root["headroom"] as? Int ?? 1
-        self.animations = loaded
-
-        if let icon = NSImage(contentsOf: framesDir.appendingPathComponent("menubar.png")) {
-            icon.size = NSSize(width: 16, height: 16)
-            icon.isTemplate = true  // macOS recolours it per menu bar appearance
-            self.menuIcon = icon
-        } else {
-            self.menuIcon = nil
-        }
-    }
-
-    /// The gesture that moves the shades between two positions, if there is one.
-    func transition(from: String, to: String) -> String? {
-        animations.first { $0.value.isTransition && $0.value.from == from && $0.value.shades == to }?
-            .key
-    }
-}
-
-// MARK: - Sprite view
-
-final class SpriteView: NSView {
-    var image: NSImage?
-    var onClick: (() -> Void)?
-    var onGrab: (() -> Void)?
-    /// The press became a drag: he's been picked up.
-    var onDragStart: (() -> Void)?
-    /// Let go after a drag, with how fast he was moving (points per second).
-    var onDragEnd: ((CGVector) -> Void)?
-    var onRightClick: ((NSEvent) -> Void)?
-    /// Facing left: the profile frames are drawn facing right.
-    var mirrored = false
-    /// 0...1: a Claude-orange glow round his outline while Claude works.
-    var glow: CGFloat = 0
-    /// The glow's softness, in points; set from his pixel size.
-    var glowRadius: CGFloat = 5
-
-    private var grabOffset: NSPoint = .zero
-    private var didDrag = false
-    /// The last few drag positions, for the speed of a throw.
-    private var trail: [(at: TimeInterval, point: NSPoint)] = []
-
-    static let glowColor = NSColor(srgbRed: 0.91, green: 0.48, blue: 0.32, alpha: 1)
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard let image, let context = NSGraphicsContext.current else { return }
-        context.saveGraphicsState()
-        if mirrored {
-            let flip = NSAffineTransform()
-            flip.translateX(by: bounds.width, yBy: 0)
-            flip.scaleX(by: -1, yBy: 1)
-            flip.concat()
-        }
-        if glow > 0 {
-            let shadow = NSShadow()
-            shadow.shadowColor = Self.glowColor.withAlphaComponent(glow)
-            shadow.shadowBlurRadius = glowRadius
-            shadow.shadowOffset = .zero
-            shadow.set()
-        }
-        // Nearest-neighbour, or the pixel art turns to mush when scaled up.
-        image.draw(
-            in: bounds, from: .zero, operation: .sourceOver, fraction: 1.0,
-            respectFlipped: true, hints: [.interpolation: NSImageInterpolation.none.rawValue])
-        context.restoreGraphicsState()
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        grabOffset = event.locationInWindow
-        didDrag = false
-        trail = [(event.timestamp, NSEvent.mouseLocation)]
-        onGrab?()
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        guard let window else { return }
-        if !didDrag { didDrag = true; onDragStart?() }
-        let cursor = NSEvent.mouseLocation
-        let proposed = NSPoint(x: cursor.x - grabOffset.x, y: cursor.y - grabOffset.y)
-        // Refuse a move that would put him entirely off every display. Crossing
-        // between monitors still works; vanishing doesn't.
-        let frame = NSRect(origin: proposed, size: window.frame.size)
-        guard NSScreen.screens.contains(where: { $0.frame.intersects(frame) }) else { return }
-        window.setFrameOrigin(proposed)
-        trail.append((event.timestamp, cursor))
-        trail.removeAll { event.timestamp - $0.at > 0.1 }
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        guard didDrag else { return onClick?() ?? () }
-        // Speed over the last tenth of a second. A drag that stopped before
-        // letting go reads as a drop, not a throw.
-        var velocity = CGVector.zero
-        if let first = trail.first, let last = trail.last,
-            event.timestamp - last.at < 0.06, last.at - first.at > 0.01
-        {
-            let span = last.at - first.at
-            velocity = CGVector(dx: (last.point.x - first.point.x) / span, dy: (last.point.y - first.point.y) / span)
-        }
-        onDragEnd?(velocity)
-    }
-
-    override func rightMouseDown(with event: NSEvent) {
-        onRightClick?(event)
-    }
-}
-
-// MARK: - Speech bubble
-
-final class BubbleView: NSView {
-    var text = ""
-    var pixel: Double = 3
-    var tailX: Double = 20
-    var tailDown = true
-    var font: NSFont = .monospacedSystemFont(ofSize: 11, weight: .medium)
-    /// The wrap width the window was sized against. Laying the text out at any
-    /// other width here can pull a word onto the previous line, and then the
-    /// height the window was built for no longer matches what's drawn.
-    var wrapWidth: Double = 190
-
-    static let tailDepth: Double = 3  // in sprite pixels
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard let ctx = NSGraphicsContext.current else { return }
-        let p = min(pixel, 2)
-        let tail = p * Self.tailDepth
-        let cut = p * 3  // soft bevel, while preserving the pixel character
-
-        let body = NSRect(
-            x: 0, y: tailDown ? tail : 0, width: bounds.width, height: bounds.height - tail)
-
-        // One path for bubble + tail, so the border comes out uniform on both.
-        let path = NSBezierPath()
-        let tipY = tailDown ? 0 : bounds.height
-        let baseY = tailDown ? body.minY : body.maxY
-        let tx = min(max(tailX, body.minX + cut + p * 2), body.maxX - cut - p * 2)
-
-        path.move(to: NSPoint(x: body.minX + cut, y: baseY))
-        path.line(to: NSPoint(x: tx - p * 2, y: baseY))
-        path.line(to: NSPoint(x: tx, y: tipY))
-        path.line(to: NSPoint(x: tx + p * 2, y: baseY))
-        path.line(to: NSPoint(x: body.maxX - cut, y: baseY))
-        let farY = tailDown ? body.maxY : body.minY
-        let step = tailDown ? -cut : cut
-        path.line(to: NSPoint(x: body.maxX, y: baseY - step))
-        path.line(to: NSPoint(x: body.maxX, y: farY + step))
-        path.line(to: NSPoint(x: body.maxX - cut, y: farY))
-        path.line(to: NSPoint(x: body.minX + cut, y: farY))
-        path.line(to: NSPoint(x: body.minX, y: farY + step))
-        path.line(to: NSPoint(x: body.minX, y: baseY - step))
-        path.close()
-
-        // Hard edges on the bevels and the tail — this is meant to look drawn
-        // on a grid, not vector-smooth.
-        ctx.saveGraphicsState()
-        ctx.shouldAntialias = true
-        PAPER.setFill()
-        path.fill()
-        // Stroking at 2x width against the path's own clip leaves a border
-        // exactly `pixel` thick, all the way around the tail included.
-        path.addClip()
-        INK.setStroke()
-        path.lineWidth = 1.5
-        path.stroke()
-        ctx.restoreGraphicsState()
-
-        let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: INK]
-        let size = (text as NSString).boundingRect(
-            with: NSSize(width: wrapWidth, height: body.height),
-            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attrs
-        ).size
-        (text as NSString).draw(
-            in: NSRect(
-                x: body.minX + (body.width - size.width) / 2,
-                y: body.minY + (body.height - size.height) / 2,
-                width: size.width, height: size.height),
-            withAttributes: attrs)
-    }
-}
-
-final class Bubble {
-    private let window: NSWindow
-    private let view = BubbleView()
-    private var hideWork: DispatchWorkItem?
-
-    private static let maxTextWidth: Double = 260
-
-    init() {
-        window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 10, height: 10),
-            styleMask: .borderless, backing: .buffered, defer: false)
-        window.isOpaque = false
-        window.backgroundColor = .clear
-        window.hasShadow = true
-        window.level = .floating
-        window.collectionBehavior = [.canJoinAllSpaces, .stationary]
-        window.ignoresMouseEvents = true  // never in the way of a click
-        window.contentView = view
-    }
-
-    var isVisible: Bool { window.isVisible }
-
-    private var size = NSSize.zero
-    private var pixel: Double = 2
-
-    func show(
-        _ text: String, over buddy: NSRect, pixel: Double, screen: NSScreen?,
-        duration: Double? = nil
-    ) {
-        let pixel = min(pixel, 2)
-        self.pixel = pixel
-        let savedSize = preferences.double(forKey: "buddyTextSize")
-        let fontSize = savedSize > 0 ? max(13, min(22, savedSize)) : 15
-        let font = NSFont(name: "Georgia", size: fontSize)
-            ?? .monospacedSystemFont(ofSize: fontSize, weight: .medium)
-
-        let attrs: [NSAttributedString.Key: Any] = [.font: font]
-        let textSize = (text as NSString).boundingRect(
-            with: NSSize(width: Self.maxTextWidth, height: 400),
-            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attrs
-        ).size
-
-        let padX = pixel * 3
-        let padY = pixel * 2
-        let tail = pixel * BubbleView.tailDepth
-        size = NSSize(
-            width: (textSize.width + padX * 2 + pixel * 2).rounded(.up),
-            height: (textSize.height + padY * 2 + pixel * 2).rounded(.up) + tail)
-
-        view.text = text
-        view.setAccessibilityElement(true)
-        view.setAccessibilityLabel(text)
-        view.pixel = pixel
-        view.font = font
-        view.wrapWidth = Self.maxTextWidth
-        view.needsDisplay = true
-        place(over: buddy, screen: screen)
-        window.orderFrontRegardless()
-
-        hideWork?.cancel()
-        // Dense scripts read slower than their character count suggests: one
-        // CJK ideograph is a whole word, and anyone studying the line is
-        // reading it three times over (hanzi, romanization, meaning). Those
-        // lines linger 14-20s; everything else keeps the quick 3-9s.
-        let dense = text.unicodeScalars.contains {
-            (0x3400...0x9FFF).contains($0.value)      // CJK ideographs
-                || (0x3040...0x30FF).contains($0.value)  // kana
-                || (0xAC00...0xD7AF).contains($0.value)  // hangul
-        }
-        // Spelled out step by step: as one ?? / ?: expression this took Swift
-        // 6.4's type-checker past its time limit, and every install builds it.
-        let characters = Double(text.count)
-        let reading: Double = dense
-            ? min(20.0, max(14.0, 3.0 + characters * 0.2))
-            : min(9.0, max(3.0, 2.0 + characters * 0.07))
-        let seconds = duration ?? reading
-        let work = DispatchWorkItem { [weak self] in self?.hide() }
-        hideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
-    }
-
-    /// He moves now — riding a window, hopping to another — and the bubble
-    /// goes with him rather than being left talking to an empty spot.
-    func follow(_ buddy: NSRect, screen: NSScreen?) {
-        guard window.isVisible else { return }
-        place(over: buddy, screen: screen)
-    }
-
-    private func place(over buddy: NSRect, screen: NSScreen?) {
-        let (w, h) = (size.width, size.height)
-        let area = (screen ?? NSScreen.main)?.visibleFrame
-            ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let gap = pixel
-
-        // Prefer above him; flip below if there isn't room.
-        var tailDown = true
-        var y = buddy.maxY + gap
-        if y + h > area.maxY {
-            tailDown = false
-            y = buddy.minY - h - gap
-        }
-        var x = buddy.midX - w / 2
-        x = min(max(x, area.minX + 4), area.maxX - w - 4)
-
-        if view.tailDown != tailDown || view.tailX != buddy.midX - x {
-            view.tailDown = tailDown
-            view.tailX = buddy.midX - x
-            view.needsDisplay = true
-        }
-        window.setFrame(NSRect(x: x, y: y, width: w, height: h), display: true)
-    }
-
-    func hide() {
-        hideWork?.cancel()
-        hideWork = nil
-        window.orderOut(nil)
-    }
-}
-
-// MARK: - Music
-
-/// Whether music is playing — Spotify, Apple Music, a YouTube tab, anything.
-///
-/// Two sources. Spotify and Apple Music announce play and pause to the whole
-/// system, instantly; for them that's the truth. Everything else comes from
-/// Core Audio's list of processes using the sound output, which needs no
-/// permission and carries nothing of the sound itself — only which apps are
-/// making some. That's checked once a second, and it takes a few seconds of
-/// steady output to count (a notification ding isn't music) and a few of quiet
-/// to stop. A call isn't music either: an app using the microphone too is
-/// talking, and the usual meeting apps are left out entirely.
-///
-/// Nothing about WHAT is playing is read or kept.
-final class MusicWatcher: NSObject {
-    var onChange: ((Bool) -> Void)?
-    private(set) var isPlaying = false
-
-    /// Players that announce themselves, by family, and their last word.
-    private var announced: [String: Bool] = [:]
-    /// Debounced Core Audio verdict for everyone else.
-    private var heard = false
-    private var disagreements = 0
-    private var lastLook = Date.distantPast
-    /// Each audio process's app. A process object keeps its id for life, so
-    /// this is asked once per process rather than every second.
-    private var families: [AudioObjectID: String] = [:]
-
-    private static let players = [
-        "com.spotify.client.PlaybackStateChanged": "com.spotify.client",
-        "com.apple.Music.playerInfo": "com.apple.Music",
-    ]
-    /// Apple's own processes make sound for all sorts of reasons (screen
-    /// mirroring, dictation, alerts); only these are listening material.
-    private static let appleListening: Set<String> = [
-        "com.apple.Music", "com.apple.podcasts", "com.apple.TV", "com.apple.Safari",
-        "com.apple.WebKit", "com.apple.QuickTimePlayerX", "com.apple.iTunes",
-    ]
-    /// Calls and meetings: never music, even with the microphone muted.
-    private static let talking: Set<String> = [
-        "us.zoom.xos", "com.microsoft.teams", "com.microsoft.teams2", "Cisco-Systems.Spark",
-        "com.cisco.webexmeetingsapp", "com.tinyspeck.slackmacgap", "com.hnc.Discord",
-        "net.whatsapp.WhatsApp", "com.skype.skype", "co.around.Around", "app.tuple.app",
-    ]
-    /// Apps that keep a sound channel open when silent — dictation tools that
-    /// chime — don't count unless you tick them back in under Music From.
-    private static let ignoredByDefault: Set<String> = [
-        "com.electron.wispr-flow", "com.superduper.superwhisper", "com.goodsnooze.MacWhisper",
-    ]
-    private static let ignoredKey = "buddyIgnoredAudio"
-    private static let countedKey = "buddyCountedAudio"
-    /// What you've said about particular apps: ignore this one, count that one.
-    var ignored: Set<String> {
-        Set(preferences.stringArray(forKey: Self.ignoredKey) ?? [])
-            .union(Self.ignoredByDefault.subtracting(preferences.stringArray(forKey: Self.countedKey) ?? []))
-    }
-    /// The apps making sound at the last look, ignored ones included — for the menu.
-    private(set) var heardApps: Set<String> = []
-
-    func setCounts(_ app: String, _ counts: Bool) {
-        var ignore = Set(preferences.stringArray(forKey: Self.ignoredKey) ?? [])
-        var count = Set(preferences.stringArray(forKey: Self.countedKey) ?? [])
-        if counts { ignore.remove(app); count.insert(app) } else { ignore.insert(app); count.remove(app) }
-        preferences.set(Array(ignore), forKey: Self.ignoredKey)
-        preferences.set(Array(count), forKey: Self.countedKey)
-        disagreements = 0
-        lastLook = .distantPast  // look again at the next poll
-        heard = !audibleFamilies().subtracting(announced.keys).isEmpty
-        update()
-    }
-
-    override init() {
-        super.init()
-        let center = DistributedNotificationCenter.default()
-        for name in Self.players.keys {
-            // deliverImmediately: AppKit suspends distributed notifications for
-            // an app that isn't active, and a menu bar buddy never is.
-            center.addObserver(
-                self, selector: #selector(playerChanged(_:)), name: Notification.Name(name),
-                object: nil, suspensionBehavior: .deliverImmediately)
-        }
-        // A player that quits mid-song says nothing on the way out.
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(appQuit(_:)),
-            name: NSWorkspace.didTerminateApplicationNotification, object: nil)
-    }
-
-    @objc private func playerChanged(_ note: Notification) {
-        guard let player = Self.players[note.name.rawValue] else { return }
-        if Buddy.debug {
-            FileHandle.standardError.write("player \(player): \(note.userInfo?["Player State"] ?? "?")\n".data(using: .utf8)!)
-        }
-        announced[player] = note.userInfo?["Player State"] as? String == "Playing"
-        update()
-    }
-
-    @objc private func appQuit(_ note: Notification) {
-        let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-        if let id = app?.bundleIdentifier, announced[id] != nil {
-            announced[id] = false
-            update()
-        }
-    }
-
-    /// Once a second. Three seconds of sound to start, four of quiet to stop.
-    /// A full look costs a few milliseconds of round trips to Core Audio, so:
-    /// none at all while nothing is using the speakers, and once the answer
-    /// has held steady, every other second is plenty.
-    func poll() {
-        let now: Bool
-        if !Self.speakersInUse() {
-            now = false
-            heardApps = []
-        } else if disagreements == 0, Date().timeIntervalSince(lastLook) < 1.9 {
-            now = heard
-        } else {
-            lastLook = Date()
-            let audible = audibleFamilies().subtracting(announced.keys)
-            now = !audible.isEmpty
-            if Buddy.debug, now != heard {
-                FileHandle.standardError.write("audio: \(audible.sorted()) announced: \(announced)\n".data(using: .utf8)!)
-            }
-        }
-        disagreements = now == heard ? 0 : disagreements + 1
-        if disagreements >= (now ? 3 : 4) {
-            heard = now
-            disagreements = 0
-            update()
-        }
-    }
-
-    private func update() {
-        let playing = heard || announced.values.contains(true)
-        guard playing != isPlaying else { return }
-        isPlaying = playing
-        onChange?(playing)
-    }
-
-    /// `com.google.Chrome.helper` plays for `com.google.Chrome`.
-    private static func family(_ bundle: String) -> String {
-        bundle.split(separator: ".").prefix(3).joined(separator: ".")
-    }
-
-    private static func flag(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> Bool {
-        var address = AudioObjectPropertyAddress(
-            mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain)
-        var value: UInt32 = 0
-        var size = UInt32(MemoryLayout<UInt32>.size)
-        return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr && value != 0
-    }
-
-    /// Is anything at all playing through the default output? One cheap
-    /// question that rules out the full look most of the day.
-    static func speakersInUse() -> Bool {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        var device = AudioObjectID(0)
-        var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        guard AudioObjectGetPropertyData(
-            AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr
-        else { return true }  // can't tell: take the full look
-        return flag(device, kAudioDevicePropertyDeviceIsRunningSomewhere)
-    }
-
-    /// Apps with sound going out right now and no microphone in use.
-    private func audibleFamilies() -> Set<String> {
-        guard #available(macOS 14.2, *) else { return [] }
-        let system = AudioObjectID(kAudioObjectSystemObject)
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyProcessObjectList,
-            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        var bytes: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &bytes) == noErr, bytes > 0
-        else { return [] }
-        var processes = [AudioObjectID](repeating: 0, count: Int(bytes) / MemoryLayout<AudioObjectID>.size)
-        guard AudioObjectGetPropertyData(system, &address, 0, nil, &bytes, &processes) == noErr
-        else { return [] }
-        families = families.filter { processes.contains($0.key) }
-
-        func bundle(_ process: AudioObjectID) -> String? {
-            var address = AudioObjectPropertyAddress(
-                mSelector: kAudioProcessPropertyBundleID, mScope: kAudioObjectPropertyScopeGlobal,
-                mElement: kAudioObjectPropertyElementMain)
-            var value: Unmanaged<CFString>?
-            var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-            guard AudioObjectGetPropertyData(process, &address, 0, nil, &size, &value) == noErr,
-                let id = value?.takeRetainedValue() as String?, !id.isEmpty
-            else { return nil }
-            return id
-        }
-
-        func app(_ process: AudioObjectID) -> String? {
-            if let known = families[process] { return known.isEmpty ? nil : known }
-            let found = bundle(process).map(Self.family) ?? ""  // unnamed helpers: can't tell
-            families[process] = found
-            return found.isEmpty ? nil : found
-        }
-
-        let playing = Set(processes.filter { Self.flag($0, kAudioProcessPropertyIsRunningOutput) }
-            .compactMap(app))
-            .filter { !Self.talking.contains($0)
-                && (!$0.hasPrefix("com.apple.") || Self.appleListening.contains($0)) }
-        guard !playing.isEmpty else { heardApps = []; return [] }
-        // Only the playing apps' processes need asking about the microphone.
-        let calling = Set(processes.filter { app($0).map(playing.contains) == true
-            && Self.flag($0, kAudioProcessPropertyIsRunningInput) }.compactMap(app))
-        heardApps = playing.subtracting(calling)
-        return heardApps.subtracting(ignored)
-    }
-}
-
-// MARK: - Windows to stand on
-
-/// The window he stands on: the frontmost app's frontmost ordinary window, in
-/// AppKit coordinates. Read from the window list, which gives bounds and owners
-/// without any permission — titles would need Screen Recording, and he never
-/// asks for them.
-enum PerchTarget {
-    /// He's in front and there's no app before him to go by: stay put.
-    case keep
-    /// Nothing to stand on — the desktop, or an app with no windows open.
-    case none
-    case window(id: CGWindowID, frame: NSRect, app: String)
-
-    /// The last app other than him to come to the front. Clicking or dragging
-    /// him makes him the front app; he goes by where you were before that.
-    static var lastOtherApp: NSRunningApplication?
-
-    static func current() -> PerchTarget {
-        guard var app = NSWorkspace.shared.frontmostApplication else { return .none }
-        if app.processIdentifier == getpid() {
-            guard let before = lastOtherApp, !before.isTerminated else { return .keep }
-            app = before
-        }
-        let pid = app.processIdentifier
-        guard
-            let list = CGWindowListCopyWindowInfo(
-                [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]]
-        else { return .none }
-        // The window list's origin is the top-left of the menu bar display.
-        let top = NSScreen.screens.first?.frame.maxY ?? 0
-        for info in list {
-            guard (info[kCGWindowOwnerPID as String] as? Int).map({ pid_t($0) }) == pid,
-                (info[kCGWindowLayer as String] as? Int) == 0,
-                (info[kCGWindowAlpha as String] as? Double ?? 1) > 0.1,
-                let number = info[kCGWindowNumber as String] as? Int,
-                let bounds = info[kCGWindowBounds as String] as? NSDictionary,
-                let rect = CGRect(dictionaryRepresentation: bounds),
-                rect.width >= 200, rect.height >= 120  // not a palette or a popover
-            else { continue }
-            return .window(
-                id: CGWindowID(number),
-                frame: NSRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height),
-                app: app.bundleIdentifier ?? "pid \(pid)")
-        }
-        return .none
-    }
-}
 
 // MARK: - Controller
 
@@ -1192,6 +187,21 @@ final class Buddy: NSObject, NSMenuDelegate {
     private var nextMomentAt = Date.distantFuture
     private var lastMoment = ""
     private var minuteTicks = 0
+
+    // 2.0: a little helper for every running subagent, in a child window
+    // beside him like the candle.
+    private var helpersWindow: NSWindow?
+    private let helpersView = HelpersView(frame: .zero)
+    /// The permission wait he last knocked for: one knock per request.
+    private var knockedFor = ""
+    /// News to tell (2.0): he waved, and the next click opens What's New.
+    private var newsPending = false
+    private var welcomeWindow: NSPanel?
+    private var welcomeIsFirstRun = false
+    private static let welcomeKey = "buddyWelcomeVersion"
+    /// A line under the companion panel: "Saved on this Mac." and the like.
+    private var panelNotice = ""
+    private var hostNameCache: [String: String] = [:]
 
     // The candle for a quiet sit, in a child window beside him.
     private var candleWindow: NSWindow?
@@ -1400,6 +410,12 @@ final class Buddy: NSObject, NSMenuDelegate {
                 self.cancelBreath(standUp: true)
                 return
             }
+            if self.newsPending {
+                self.presentWelcome()
+                return
+            }
+            // An agent is waiting on you: he takes you to it.
+            if self.takeMeToWaitingSession() { return }
             if self.isFocusing { self.speakLine(); return }
             // Waiting on you, eyes on you: a nod would drop the shades and lose
             // the waiting posture. He's already giving you his attention. And
@@ -1465,6 +481,26 @@ final class Buddy: NSObject, NSMenuDelegate {
         installStatusItem()
         scheduleNextLine()
         scheduleNextFidget()
+        helpersView.frames = sprites.animations["helper"]?.frames ?? []
+
+        // 2.0. New here: a welcome card, a moment after he appears. Had him
+        // before: a wave and "click me", never a window popping up mid-typing
+        // after an auto-update. The 1.x one-liners are covered by the card.
+        if preferences.string(forKey: Self.welcomeKey) != "2" {
+            preferences.set("2", forKey: Self.welcomeKey)
+            for key in ["buddyNews3", "buddyNews4", "buddyWelcome2"] { preferences.set(true, forKey: key) }
+            if returning {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+                    guard let self, !self.isBreathing, !self.isFocusing else { return }
+                    self.newsPending = true
+                    if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { self.request("wave") }
+                    if !self.inQuietHour { self.say("I’m 2.0 now. Click me for what’s new.") }
+                }
+            } else {
+                welcomeIsFirstRun = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in self?.presentWelcome() }
+            }
+        }
 
         if !preferences.bool(forKey: "buddyWelcome2") {
             preferences.set(true, forKey: "buddyWelcome2")
@@ -1843,6 +879,9 @@ final class Buddy: NSObject, NSMenuDelegate {
         stepFling()
         stepGlow()
         stepCandle()
+        if helpersWindow?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            helpersView.step()
+        }
 
         // Moments in the groove: a cup pressed to the ear, a finger up, a sway.
         if currentAnimation != "groove", !Self.musicStates.contains(currentAnimation) {
@@ -2594,7 +1633,7 @@ final class Buddy: NSObject, NSMenuDelegate {
             scheduleNextFidget()
         }
 
-        if name == "glasses" || name == "look" {
+        if name == "glasses" || name == "look" || name == "knock" {
             if waitingSince == nil {
                 waitingSince = now
                 saidWaitingLine = false
@@ -2995,7 +2034,9 @@ final class Buddy: NSObject, NSMenuDelegate {
             }
             guard self.isManagedInstall else {
                 if userAsked {
-                    self.say(Bundle.main.bundleURL.pathExtension == "app"
+                    self.say(self.isHomebrew
+                        ? "\(remote) is out. brew upgrade rick"
+                        : Bundle.main.bundleURL.pathExtension == "app"
                         ? "\(remote) is out. Visit rick-buddy.netlify.app to update."
                         : "\(remote) is out. Developer build — git pull.")
                 }
@@ -3104,6 +2145,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         sessions = AgentSession.ordered(all, at: now, acknowledged: acknowledged)
         claudeWorking = sessions.contains { $0.effectivePhase(at: now) == "working" }
         reactToTurns(all)
+        updateHelpers()
         let currentIDs = Set(all.map(\.id))
         acknowledged = acknowledged.filter { currentIDs.contains($0.key) }
         let signature = sessions.first.map { "\($0.id):\($0.effectivePhase(at: now)):\($0.updated)" } ?? "none"
@@ -3114,7 +2156,21 @@ final class Buddy: NSObject, NSMenuDelegate {
             if !isFocusing && !isBreathing { request(withMusic("idle")) }
             return
         }
-        let event = agentPose(first)
+        var event = agentPose(first)
+        // A new permission request: a knock on the glass, once, and which
+        // project is asking. Other waits just get the shades up.
+        let knockKey = "\(first.id):\(first.phaseSince)"
+        if event == "glasses", first.detail == "Permission requested", knockKey != knockedFor {
+            knockedFor = knockKey
+            if !isDragging, hop == nil, fling == nil,
+                !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            {
+                event = "knock"
+            }
+            if canSpeakIgnoringCooldown() {
+                say("\(first.agentName)’s asking you something in \(first.project).")
+            }
+        }
         noteStateEvent(event)
         guard !isFocusing, !isBreathing else { return }
         let pose = withMusic(event == "nod" && lastRunWasLong ? "proud" : event)
@@ -3189,16 +2245,18 @@ final class Buddy: NSObject, NSMenuDelegate {
             let panel = CompanionPanel()
             panel.icon = sprites.animations["idle"]?.frames.first?.image(wearing: outfit)
             panel.onAction = { [weak self] action in self?.performCompanionAction(action) }
+            panel.onResize = { [weak self] in self?.resizeCompanion() }
             companionPanel = panel
             _ = panel.view
         }
         if lastSaid.isEmpty { speakLine() }
-        refreshPanel()
+        panelNotice = ""
+        refreshPanel(force: true)
         NSApp.activate(ignoringOtherApps: true)
         guard let content = companionPanel else { return }
         content.view.layoutSubtreeIfNeeded()
         if companionWindow == nil {
-            let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 346, height: 520),
+            let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: CompanionPanel.width, height: 520),
                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
             panel.title = "Rick"
             panel.isReleasedWhenClosed = false
@@ -3207,7 +2265,7 @@ final class Buddy: NSObject, NSMenuDelegate {
             companionWindow = panel
         }
         if let panel = companionWindow {
-            panel.setContentSize(NSSize(width: 346, height: content.view.fittingSize.height))
+            panel.setContentSize(NSSize(width: CompanionPanel.width, height: content.view.fittingSize.height))
             let area = (button.window?.screen ?? NSScreen.main)?.visibleFrame ?? .zero
             let anchor = button.window?.frame.midX ?? area.maxX
             panel.setFrameOrigin(NSPoint(x: min(max(area.minX + 12, anchor - panel.frame.width / 2), area.maxX - panel.frame.width - 12),
@@ -3224,6 +2282,12 @@ final class Buddy: NSObject, NSMenuDelegate {
         case "keep": keepThought()
         case "picture": copyThoughtPicture()
         case "saved": companionWindow?.close(); showSavedThoughts()
+        case "whatsnew": companionWindow?.close(); presentWelcome()
+        case let go where go.hasPrefix("go:"):
+            let id = String(go.dropFirst(3))
+            if let host = sessions.first(where: { $0.id == id })?.host, takeMeThere(host) {
+                companionWindow?.close()
+            }
         case "review":
             for session in sessions where session.phase == "ready" { acknowledged[session.id] = session.updated }
             preferences.set(acknowledged, forKey: "buddyReviewed")
@@ -3238,8 +2302,9 @@ final class Buddy: NSObject, NSMenuDelegate {
         refreshPanel()
     }
 
-    private func refreshPanel() {
-        let phase = sessions.first?.effectivePhase(at: Date().timeIntervalSince1970)
+    private func refreshPanel(force: Bool = false) {
+        let now = Date().timeIntervalSince1970
+        let phase = sessions.first?.effectivePhase(at: now)
         let title: String
         switch phase {
         case "waiting": title = " Needs you"
@@ -3250,25 +2315,232 @@ final class Buddy: NSObject, NSMenuDelegate {
         }
         statusItem?.button?.title = showStatusLabel ? title : ""
         statusItem?.button?.toolTip = "Rick · \(sessionTitle)"
-        guard let panel = companionPanel else { return }
-        panel.statusLabel.stringValue = sessionTitle
-        let details = sessions.prefix(4).map { session in
-            let detail = session.effectivePhase(at: Date().timeIntervalSince1970) == "unknown"
-                ? "No recent activity; status unknown" : session.detail
-            return "\(session.agentName) · \(session.project) · \(detail)"
+        guard let panel = companionPanel, force || companionWindow?.isVisible == true else { return }
+        var model = PanelModel()
+        model.status = sessionHeadline
+        model.statusPhase = phase
+        let pose = phase == "waiting" ? "look" : phase == "working" ? "think" : "idle"
+        model.pose = sprites.animations[pose]?.frames.first?.image(wearing: outfit)
+        model.version = localVersion
+        model.sessions = sessions
+        model.now = now
+        for host in Set(sessions.compactMap(\.host)) where hostNameCache[host] == nil {
+            hostNameCache[host] = appName(host)
         }
-        panel.detailLabel.stringValue = details.isEmpty
-            ? (codexHooksWired ? "Open a new session after trusting Rick’s hooks in Codex /hooks." : hooksWired ? "Open a new Claude Code session to see its status." : "Works on his own. Connect Claude Code or Codex in Settings.")
-            : details.joined(separator: "\n") + (sessions.count > 4 ? "\n+\(sessions.count - 4) more sessions" : "")
-        panel.thoughtLabel.stringValue = lastSaid.isEmpty ? "Here when you need me." : "“\(lastSaid)”"
-        panel.keepButton.title = keptThoughts.contains(lastSaid) ? "Thought kept ✓" : "Keep this thought"
-        panel.keepButton.isEnabled = !lastSaid.isEmpty && !keptThoughts.contains(lastSaid)
-        panel.focusButton.title = isFocusing
-            ? "End our sit · \(max(1, Int(ceil(focusUntil!.timeIntervalSinceNow / 60)))) min left"
-            : "Sit with me · 25 minutes"
-        panel.breathButton.title = isBreathing ? "End our breath" : "Take a breath · 1 minute"
-        panel.quietButton.title = inQuietHour ? "End quiet hour" : "A little quiet · 1 hour"
-        panel.reviewButton.isHidden = !sessions.contains { $0.phase == "ready" }
+        model.hostNames = hostNameCache
+        model.emptyHint = codexHooksWired
+            ? "Open a new session after trusting Rick’s hooks in Codex /hooks."
+            : hooksWired ? "Open a new Claude Code session to see its status here."
+            : "Works on his own. Connect Claude Code or Codex in Settings."
+        model.thought = lastSaid
+        model.thoughtKept = !lastSaid.isEmpty && keptThoughts.contains(lastSaid)
+        model.focusing = isFocusing
+        model.focusMinutesLeft = focusUntil.map { Int(ceil($0.timeIntervalSinceNow / 60)) } ?? 0
+        model.breathing = isBreathing
+        model.quiet = inQuietHour
+        model.canClearReady = sessions.contains { $0.phase == "ready" }
+        model.notice = panelNotice
+        panel.update(model)
+    }
+
+    /// The panel's status line: who, what, and where.
+    private var sessionHeadline: String {
+        let now = Date().timeIntervalSince1970
+        guard let session = sessions.first else { return sessionTitle }
+        let working = sessions.filter { $0.effectivePhase(at: now) == "working" }.count
+        switch session.effectivePhase(at: now) {
+        case "waiting": return "\(session.agentName) needs you in \(session.project)"
+        case "working": return working > 1 ? "\(working) sessions working" : "\(session.agentName) is working in \(session.project)"
+        case "ready": return "\(session.project) is ready for review"
+        default: return sessionTitle
+        }
+    }
+
+    /// Keeps the panel's top edge where it was as rows come and go.
+    private func resizeCompanion() {
+        guard let panel = companionWindow, panel.isVisible, let content = companionPanel else { return }
+        let target = panel.frameRect(forContentRect: NSRect(
+            x: 0, y: 0, width: CompanionPanel.width, height: content.view.fittingSize.height))
+        var frame = panel.frame
+        frame.origin.y += frame.height - target.height
+        frame.size = target.size
+        panel.setFrame(frame, display: true)
+    }
+
+    // MARK: take me there (2.0)
+
+    private func appName(_ bundleID: String) -> String? {
+        if let name = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.localizedName {
+            return name
+        }
+        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)?
+            .deletingPathExtension().lastPathComponent
+    }
+
+    /// An agent is waiting on you, and its session said which app it runs in:
+    /// a click on him goes there.
+    private func takeMeToWaitingSession() -> Bool {
+        let now = Date().timeIntervalSince1970
+        guard let session = sessions.first, session.effectivePhase(at: now) == "waiting",
+            let host = session.host
+        else { return false }
+        return takeMeThere(host)
+    }
+
+    @discardableResult
+    private func takeMeThere(_ bundleID: String) -> Bool {
+        if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
+            if #available(macOS 14.0, *) {
+                _ = running.activate()
+            } else {
+                _ = running.activate(options: [.activateIgnoringOtherApps])
+            }
+            return true
+        }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return false }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        return true
+    }
+
+    // MARK: helpers (2.0)
+
+    /// Subagents running across every live session.
+    private var totalHelpers: Int {
+        let now = Date().timeIntervalSince1970
+        return sessions.filter { $0.effectivePhase(at: now) != "unknown" }.reduce(0) { $0 + $1.helperCount }
+    }
+
+    private func updateHelpers() {
+        let count = window.isVisible ? totalHelpers : 0
+        helpersView.count = count
+        guard count > 0, !helpersView.frames.isEmpty else {
+            if let helpers = helpersWindow, helpers.isVisible {
+                window.removeChildWindow(helpers)
+                helpers.orderOut(nil)
+            }
+            return
+        }
+        if helpersWindow == nil {
+            let helpers = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 10, height: 10),
+                styleMask: .borderless, backing: .buffered, defer: false)
+            helpers.isOpaque = false
+            helpers.backgroundColor = .clear
+            helpers.hasShadow = false
+            helpers.ignoresMouseEvents = true
+            helpers.level = .floating
+            helpers.collectionBehavior = [.canJoinAllSpaces, .stationary]
+            helpers.contentView = helpersView
+            helpersWindow = helpers
+        }
+        positionHelpers()
+        if let helpers = helpersWindow, helpers.parent == nil {
+            window.addChildWindow(helpers, ordered: .below)
+            helpers.orderFront(nil)
+        }
+    }
+
+    /// Beside him on the same ground: to his left, or his right when the
+    /// screen's edge is too close.
+    private func positionHelpers() {
+        guard let helpers = helpersWindow else { return }
+        helpersView.pixel = pixel
+        let width = max(1, helpersView.neededWidth)
+        let area = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
+        // His canvas has a couple of empty pixels either side.
+        let left = window.frame.minX + 2 * pixel - width
+        helpersView.growsLeft = left >= area.minX || window.frame.maxX + width > area.maxX
+        let x = helpersView.growsLeft ? left : window.frame.maxX - 2 * pixel
+        let frame = NSRect(x: x, y: window.frame.minY, width: width, height: spriteSize().height)
+        if helpers.frame != frame { helpers.setFrame(frame, display: true) }
+    }
+
+    // MARK: welcome (2.0)
+
+    @objc private func presentWelcome() {
+        newsPending = false
+        if let existing = welcomeWindow, existing.isVisible {
+            existing.makeKeyAndOrderFront(nil)
+            return
+        }
+        let welcome = WelcomePanel()
+        welcome.icon = (sprites.animations["wave"] ?? sprites.animations["idle"])?.frames.first?.image(wearing: outfit)
+        welcome.returning = !welcomeIsFirstRun
+        welcomeIsFirstRun = false
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        var choices: [WelcomePanel.Choice] = []
+        if hooksWired || FileManager.default.fileExists(atPath: home.appendingPathComponent(".claude").path) {
+            choices.append(.init(id: "claude", title: "Follow Claude Code",
+                                 note: "Status, helpers and knocks. Never your prompts or code."))
+        }
+        if codexHooksWired || FileManager.default.fileExists(atPath: home.appendingPathComponent(".codex").path) {
+            choices.append(.init(id: "codex", title: "Follow Codex", note: "Then trust his hooks in Codex /hooks."))
+        }
+        choices.append(.init(id: "perch", title: "Stand on your window", note: ""))
+        choices.append(.init(id: "groove", title: "Headphones when music plays", note: ""))
+        if isManagedInstall { choices.append(.init(id: "login", title: "Start at login", note: "")) }
+        welcome.choices = choices
+        welcome.isOn = { [weak self] id in self?.welcomeState(id) ?? false }
+        welcome.onToggle = { [weak self] id, on in
+            guard let self, self.welcomeState(id) != on else { return }
+            switch id {
+            case "claude": self.toggleFollowClaude()
+            case "codex": self.toggleFollowCodex()
+            case "perch": self.togglePerch()
+            case "groove": self.toggleGroove()
+            case "login": self.toggleLoginItem()
+            default: break
+            }
+        }
+        welcome.onDone = { [weak self] in self?.welcomeWindow?.close() }
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: WelcomePanel.width, height: 600),
+            styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        panel.titlebarAppearsTransparent = true
+        panel.titleVisibility = .hidden
+        panel.isReleasedWhenClosed = false
+        panel.level = .floating
+        panel.contentViewController = welcome
+        panel.setContentSize(NSSize(width: WelcomePanel.width, height: welcome.view.fittingSize.height))
+        panel.center()
+        welcomeWindow = panel
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, !isFocusing, !isBreathing {
+            request("wave")
+        }
+    }
+
+    private func welcomeState(_ id: String) -> Bool {
+        switch id {
+        case "claude": return hooksWired
+        case "codex": return codexHooksWired
+        case "perch": return perchEnabled
+        case "groove": return grooveEnabled
+        case "login": return LoginItem.isEnabled
+        default: return false
+        }
+    }
+
+    // MARK: beta updates (2.0)
+
+    @objc private func toggleBeta() {
+        let beta = Updater.branch != "beta"
+        if beta {
+            try? "beta".write(to: Updater.channelFile, atomically: true, encoding: .utf8)
+        } else {
+            try? FileManager.default.removeItem(at: Updater.channelFile)
+        }
+        say(beta ? "Beta updates on. New things arrive a little early." : "Back to regular updates.")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            self?.checkForUpdates(userAsked: false)
+        }
+    }
+
+    /// Installed with Homebrew: brew does the updating.
+    private var isHomebrew: Bool {
+        let path = appDirectory.resolvingSymlinksInPath().path
+        return path.contains("/Cellar/rick/") || path.contains("/opt/rick/")
     }
 
     @objc private func toggleFocus() {
@@ -3303,7 +2575,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         guard !lastSaid.isEmpty else { return }
         var thoughts = keptThoughts
         if !thoughts.contains(lastSaid) { thoughts.insert(lastSaid, at: 0); keptThoughts = thoughts }
-        companionPanel?.noticeLabel.stringValue = "Saved on this Mac."
+        panelNotice = "Saved on this Mac."
         refreshPanel()
     }
 
@@ -3345,7 +2617,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setData(png, forType: .png)
         NSPasteboard.general.setData(tiff, forType: .tiff)
-        companionPanel?.noticeLabel.stringValue = "Picture copied. Paste it wherever you like."
+        panelNotice = "Picture copied. Paste it wherever you like."
     }
 
     /// A few seconds of him on paper for sharing: breathing, the glint, the
@@ -3523,6 +2795,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         let menu = NSMenu()
 
         menu.addItem(item("Open Companion", #selector(openCompanion)))
+        menu.addItem(item("What’s New in 2.0", #selector(presentWelcome)))
         menu.addItem(item(isFocusing ? "End Our Sit" : "Sit with Me · 25 Minutes", #selector(toggleFocus)))
         menu.addItem(item("Saved Thoughts", #selector(showSavedThoughts)))
         menu.addItem(.separator())
@@ -3627,11 +2900,16 @@ final class Buddy: NSObject, NSMenuDelegate {
         menu.addItem(
             item("Follow Claude Code", #selector(toggleFollowClaude), on: hooksWired))
         menu.addItem(item("Follow Codex", #selector(toggleFollowCodex), on: codexHooksWired))
-        menu.addItem(item("Start at Login", #selector(toggleLoginItem), on: LoginItem.isEnabled))
+        // Homebrew starts him with `brew services`; a second LaunchAgent would
+        // start a second copy (the instance lock would turn it away, noisily).
+        if !isHomebrew {
+            menu.addItem(item("Start at Login", #selector(toggleLoginItem), on: LoginItem.isEnabled))
+        }
 
         let versionLabel = NSMenuItem(
             title: isManagedInstall
-                ? "Version \(localVersion)" : "Version \(localVersion) (\(Bundle.main.bundleURL.pathExtension == "app" ? "standalone" : "dev build"))",
+                ? "Version \(localVersion)\(Updater.branch == "beta" ? " (beta)" : "")"
+                : "Version \(localVersion) (\(isHomebrew ? "Homebrew" : Bundle.main.bundleURL.pathExtension == "app" ? "standalone" : "dev build"))",
             action: nil, keyEquivalent: "")
         versionLabel.isEnabled = false
         menu.addItem(versionLabel)
@@ -3639,6 +2917,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         menu.addItem(item("Report a Problem", #selector(reportProblem)))
         if isManagedInstall {
             menu.addItem(item("Auto-Update", #selector(toggleAutoUpdate), on: autoUpdateEnabled))
+            menu.addItem(item("Beta Updates", #selector(toggleBeta), on: Updater.branch == "beta"))
         }
         menu.addItem(.separator())
         menu.addItem(item("Quit Rick", #selector(quit)))
@@ -3824,117 +3103,3 @@ final class Buddy: NSObject, NSMenuDelegate {
         NSApp.terminate(nil)
     }
 }
-
-// MARK: - Entry point
-
-let args = Array(CommandLine.arguments.dropFirst())
-let env = ProcessInfo.processInfo.environment
-let home = FileManager.default.homeDirectoryForCurrentUser
-let here = appDirectory
-
-let version =
-    (try? String(contentsOf: here.appendingPathComponent("VERSION"), encoding: .utf8))?
-    .trimmingCharacters(in: .whitespacesAndNewlines) ?? "0.0.0"
-
-if args.contains("--version") || args.contains("-v") {
-    print("rubin-buddy \(version)")
-    exit(0)
-}
-if args.contains("--help") || args.contains("-h") {
-    print(
-        """
-        rubin-buddy \(version) — an 8-bit desktop buddy.
-
-          buddy [framesDir] [scale]
-
-          --version   print the version
-          --help      this
-
-        Environment: RUBIN_SCALE, RUBIN_CHATTER (e.g. 150-420), RUBIN_LINES,
-        RUBIN_STATE, RUBIN_FRAMES, RUBIN_DEBUG=1, RUBIN_UPDATE_DELAY.
-
-        Settings live in the menu bar. https://github.com/Gitmealez/rubin-buddy
-        """)
-    exit(0)
-}
-
-// Flags are handled above; anything left that starts with '-' isn't a path, and
-// treating it as one produced a baffling "manifest.json not found" error.
-let positional = args.filter { !$0.hasPrefix("-") }
-
-let framesDir: URL = {
-    if let arg = positional.first { return URL(fileURLWithPath: arg) }
-    if let fromEnv = env["RUBIN_FRAMES"] { return URL(fileURLWithPath: fromEnv) }
-    return here.appendingPathComponent("frames")
-}()
-
-// 2.5 lands on exactly 5 device pixels per sprite pixel on a 2x display.
-Buddy.scaleFromLaunch = positional.count > 1 || env["RUBIN_SCALE"] != nil
-let scale = max(
-    1.0, Double(positional.count > 1 ? positional[1] : env["RUBIN_SCALE"] ?? "") ?? 2.5)
-
-let stateFile: URL = {
-    if let fromEnv = env["RUBIN_STATE"] { return URL(fileURLWithPath: fromEnv) }
-    return home.appendingPathComponent(".rubin-buddy/state")
-}()
-
-let linesFile: URL = {
-    if let fromEnv = env["RUBIN_LINES"] { return URL(fileURLWithPath: fromEnv) }
-    return here.appendingPathComponent("lines.txt")
-}()
-
-Buddy.debug = env["RUBIN_DEBUG"] == "1"
-
-// Testing only: contextual triggers are minutes-to-hours apart by design, which
-// makes them unverifiable in a sitting. This compresses them to seconds.
-if env["RUBIN_CTX_FAST"] == "1" {
-    Buddy.ctxCooldown = 12
-    Buddy.ctxWait = 8
-    Buddy.ctxStretch = 40
-    Buddy.ctxGap = 20
-    Buddy.fidgetEvery = 5...9
-    Buddy.fidgetLength = 3...5
-    Buddy.fidgetAfterRest = 2...4
-    Buddy.breakEvery = 30
-    Buddy.breakReset = 10
-    Buddy.meditateAfter = 15
-    Buddy.sleepAfter = 25
-    Buddy.busyStaleAfter = 60
-    Buddy.arrivalGap = 40
-    Buddy.returnGap = 90
-    Buddy.weekEndWeekday = Calendar.current.component(.weekday, from: Date())
-    Buddy.weekEndHour = 0
-    Buddy.longTaskAfter = 18
-}
-// Testing only: pretend it's the middle of the night.
-if env["RUBIN_FORCE_NIGHT"] == "1" {
-    Buddy.nightWindow = (start: 0, end: 24)
-}
-
-if let spec = env["RUBIN_CHATTER"] {
-    let parts = spec.split(separator: "-").compactMap { Int($0) }
-    if parts.count == 2, parts[0] > 0, parts[1] >= parts[0] {
-        Buddy.quietSecondsRange = parts[0]...parts[1]
-        Buddy.chatterFromLaunch = true
-    }
-}
-
-guard acquireInstanceLock(at: stateFile.deletingLastPathComponent()) else {
-    FileHandle.standardError.write("buddy: already running\n".data(using: .utf8)!)
-    exit(0)
-}
-
-let sprites: SpriteSet
-do {
-    sprites = try SpriteSet(framesDir: framesDir)
-} catch {
-    FileHandle.standardError.write(
-        "buddy: could not load frames from \(framesDir.path): \(error.localizedDescription)\n"
-            .data(using: .utf8)!)
-    exit(1)
-}
-
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)  // menu bar only, no Dock icon
-let buddy = Buddy(sprites: sprites, scale: scale, stateFile: stateFile, linesFile: linesFile)
-app.run()

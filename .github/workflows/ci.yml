@@ -1,0 +1,116 @@
+name: CI
+
+# Every branch and pull request gets the same checks a release does, before
+# anything reaches main (where a push IS a release: every installed Rick
+# rebuilds himself from it). Nothing here commits or deploys.
+#
+# The Mac job also renders the companion panel, the welcome card and a sheet of
+# frames to PNG and uploads them, so a change to how he looks can be reviewed
+# from any machine, without a Mac or Screen Recording permission.
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Toolchain
+        run: swiftc --version && sw_vers
+
+      - name: Compile (as install.sh does)
+        run: swiftc -O -wmo Sources/*.swift -o /tmp/buddy-ci
+
+      - name: Shell syntax check
+        run: for f in install.sh update.sh hooks.sh state.sh uninstall.sh build-mac.sh; do sh -n "$f"; done
+
+      - name: Session and hook regression checks
+        run: |
+          python3 tests/check_sessions.py
+          python3 tests/check_models.py
+
+      # Byte-for-byte comparison would fail on zlib differences between Node
+      # versions; the release job regenerates frames/ anyway. This proves
+      # sprite.js still builds and that the app loads what it builds.
+      - name: Frames build from sprite.js
+        run: node build.js
+
+      - name: Website build
+        run: |
+          node build-site.js
+          node --check site/preview.js
+
+      - name: Render panels and frames to PNG
+        run: |
+          mkdir -p /tmp/render
+          RUBIN_RENDER=/tmp/render RUBIN_PREFS_SUITE=ci.rick.render \
+            RUBIN_STATE=/tmp/render-state/state /tmp/buddy-ci "$PWD/frames"
+          ls -la /tmp/render
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rick-render
+          path: /tmp/render
+          if-no-files-found: warn
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Exactly what install.ps1 runs on a user's PC: the C# compiler that
+      # ships with .NET Framework 4, which every Windows 10 and 11 has.
+      - name: Compile Rick for Windows with the built-in C# compiler
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force windows/build | Out-Null
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+          & $csc /nologo /target:winexe /optimize+ /warn:4 `
+            /codepage:65001 /out:windows/build/rick.exe /reference:System.Web.Extensions.dll `
+            /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Core.dll `
+            (Get-ChildItem windows/src -Filter *.cs | ForEach-Object FullName)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: PowerShell syntax check
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem windows -Recurse -Filter *.ps1) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $errors | Out-Host; exit 1 }
+            Write-Host "ok $($f.Name)"
+          }
+
+      - name: Hook records, hook wiring, and shell forms
+        shell: pwsh
+        run: |
+          node windows/tests/check-hook-records.js windows/build/rick.exe "$env:RUNNER_TEMP/t1"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node windows/tests/check-hook-wiring.js windows/build/rick.exe "$env:RUNNER_TEMP/t2"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node windows/tests/check-shell-forms.js windows/build/rick.exe "$env:RUNNER_TEMP/t3"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Installer, run the irm | iex way and as a file
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File windows/tests/check-install.ps1 -Source (Get-Location).Path -Work "$env:RUNNER_TEMP/t4"
+          exit $LASTEXITCODE

@@ -15,4 +15,9 @@ for (const [to, from] of Object.entries({'idle.png':'idle-0.png','working.png':'
 // The stable website address rescues source installs when a GitHub owner moves.
 // Keep the full guarded installer here, not a second streaming shell pipeline.
 fs.copyFileSync(path.join(__dirname, 'install.sh'), path.join(__dirname, 'site/install.sh'));
+// And the Windows one (2.0), for `irm https://rick-buddy.netlify.app/install.ps1 | iex`.
+const windowsInstaller = path.join(__dirname, 'windows/install.ps1');
+if (fs.existsSync(windowsInstaller)) {
+  fs.copyFileSync(windowsInstaller, path.join(__dirname, 'site/install.ps1'));
+}
 console.log('Website preview and installer synchronized.');

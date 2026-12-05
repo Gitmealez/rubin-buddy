@@ -1776,6 +1776,179 @@
           }
         }
       ]
+    },
+    "wave": {
+      "next": "idle",
+      "shades": "down",
+      "transition": false,
+      "from": "down",
+      "internal": false,
+      "frames": [
+        {
+          "file": "wave-0.png",
+          "hold": 7,
+          "outfits": {
+            "witch": "wave-0~witch.png",
+            "santa": "wave-0~santa.png",
+            "beanie": "wave-0~beanie.png",
+            "party": "wave-0~party.png"
+          }
+        },
+        {
+          "file": "wave-1.png",
+          "hold": 7,
+          "outfits": {
+            "witch": "wave-1~witch.png",
+            "santa": "wave-1~santa.png",
+            "beanie": "wave-1~beanie.png",
+            "party": "wave-1~party.png"
+          }
+        },
+        {
+          "file": "wave-2.png",
+          "hold": 7,
+          "outfits": {
+            "witch": "wave-2~witch.png",
+            "santa": "wave-2~santa.png",
+            "beanie": "wave-2~beanie.png",
+            "party": "wave-2~party.png"
+          }
+        },
+        {
+          "file": "wave-3.png",
+          "hold": 7,
+          "outfits": {
+            "witch": "wave-3~witch.png",
+            "santa": "wave-3~santa.png",
+            "beanie": "wave-3~beanie.png",
+            "party": "wave-3~party.png"
+          }
+        },
+        {
+          "file": "wave-4.png",
+          "hold": 10,
+          "outfits": {
+            "witch": "wave-4~witch.png",
+            "santa": "wave-4~santa.png",
+            "beanie": "wave-4~beanie.png",
+            "party": "wave-4~party.png"
+          }
+        },
+        {
+          "file": "wave-5.png",
+          "hold": 4,
+          "outfits": {
+            "witch": "wave-5~witch.png",
+            "santa": "wave-5~santa.png",
+            "beanie": "wave-5~beanie.png",
+            "party": "wave-5~party.png"
+          }
+        }
+      ]
+    },
+    "knock": {
+      "next": "look",
+      "shades": "up",
+      "transition": false,
+      "from": "up",
+      "internal": true,
+      "frames": [
+        {
+          "file": "knock-0.png",
+          "hold": 6,
+          "outfits": {
+            "witch": "knock-0~witch.png",
+            "santa": "knock-0~santa.png",
+            "beanie": "knock-0~beanie.png",
+            "party": "knock-0~party.png"
+          }
+        },
+        {
+          "file": "knock-1.png",
+          "hold": 4,
+          "outfits": {
+            "witch": "knock-1~witch.png",
+            "santa": "knock-1~santa.png",
+            "beanie": "knock-1~beanie.png",
+            "party": "knock-1~party.png"
+          }
+        },
+        {
+          "file": "knock-2.png",
+          "hold": 4,
+          "outfits": {
+            "witch": "knock-2~witch.png",
+            "santa": "knock-2~santa.png",
+            "beanie": "knock-2~beanie.png",
+            "party": "knock-2~party.png"
+          }
+        },
+        {
+          "file": "knock-3.png",
+          "hold": 4,
+          "outfits": {
+            "witch": "knock-3~witch.png",
+            "santa": "knock-3~santa.png",
+            "beanie": "knock-3~beanie.png",
+            "party": "knock-3~party.png"
+          }
+        },
+        {
+          "file": "knock-4.png",
+          "hold": 8,
+          "outfits": {
+            "witch": "knock-4~witch.png",
+            "santa": "knock-4~santa.png",
+            "beanie": "knock-4~beanie.png",
+            "party": "knock-4~party.png"
+          }
+        },
+        {
+          "file": "knock-5.png",
+          "hold": 4,
+          "outfits": {
+            "witch": "knock-5~witch.png",
+            "santa": "knock-5~santa.png",
+            "beanie": "knock-5~beanie.png",
+            "party": "knock-5~party.png"
+          }
+        },
+        {
+          "file": "knock-6.png",
+          "hold": 14,
+          "outfits": {
+            "witch": "knock-6~witch.png",
+            "santa": "knock-6~santa.png",
+            "beanie": "knock-6~beanie.png",
+            "party": "knock-6~party.png"
+          }
+        }
+      ]
+    },
+    "helper": {
+      "next": null,
+      "shades": "down",
+      "transition": false,
+      "from": "down",
+      "internal": true,
+      "frames": [
+        {
+          "file": "helper-0.png",
+          "hold": 12
+        },
+        {
+          "file": "helper-1.png",
+          "hold": 6
+        },
+        {
+          "file": "helper-2.png",
+          "hold": 12
+        },
+        {
+          "file": "helper-3.png",
+          "hold": 6
+        }
+      ]
     }
   }
 }

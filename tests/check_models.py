@@ -5,8 +5,8 @@ import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
-source = (root / 'Buddy.swift').read_text()
-model = source[source.index('struct AgentSession:'):source.index('final class CompanionPanel:')]
+source = (root / 'Sources' / 'AgentSession.swift').read_text()
+model = source[source.index('struct AgentSession:'):]
 checks = r'''
 let now = 10000.0
 func session(_ id: String, _ phase: String, _ updated: Double, _ provider: String = "claude") -> AgentSession {
@@ -31,7 +31,22 @@ let json = """
 {"id":"old","project":"project","phase":"ready","detail":"Ready","updated":9000,"event":"Stop"}
 """
 precondition(try JSONDecoder().decode(AgentSession.self, from: Data(json.utf8)).agentName == "Claude")
-print("Session priority, stale state, provider labels, and review persistence passed.")
+let modern = """
+{"id":"new","project":"acme","phase":"working","detail":"Working","updated":9990,"event":"PreToolUse",
+ "provider":"claude","helpers":3,"host":"com.googlecode.iterm2","agents":["aaaaaaaaaaaa"],
+ "timeline":[[6000,"working"],[7000,"waiting"],[7100,"working"],[9000,"ready"],[9500,"working"]]}
+"""
+let decoded = try JSONDecoder().decode(AgentSession.self, from: Data(modern.utf8))
+precondition(decoded.helperCount == 3 && decoded.host == "com.googlecode.iterm2", "2.0 fields must decode")
+precondition(decoded.phaseSince == 9500, "The phase began at its timeline mark")
+let runs = decoded.segments(endingAt: now)
+precondition(runs.map { $0.phase } == ["working", "waiting", "working", "ready", "working"], "Timeline runs in order")
+precondition(runs.first!.start == now - 3600, "Runs are clipped to the last hour")
+precondition(runs.last!.end == now, "The current phase runs to now")
+let staleRuns = session("old", "working", now - 4000).segments(endingAt: now)
+precondition(staleRuns.last!.phase == "unknown", "Silent work turns unknown after half an hour")
+precondition(AgentSession.shortDuration(30) == "now" && AgentSession.shortDuration(300) == "5m")
+print("Session priority, stale state, provider labels, review persistence, helpers and timelines passed.")
 '''
 # The precondition autoclosure cannot throw.
 checks = checks.replace('precondition(try JSONDecoder().decode(AgentSession.self, from: Data(json.utf8)).agentName == "Claude")',

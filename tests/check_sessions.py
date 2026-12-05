@@ -20,13 +20,19 @@ class SessionTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
 
-    def event(self, identity, event, provider='claude', **extra):
+    def event(self, identity, event, provider='claude', host=None, **extra):
+        host = host or {}
         payload = dict(session_id=identity, cwd='/private/work/project', prompt='PRIVATE PROMPT',
                        transcript_path='/private/transcript.jsonl', **extra)
         result = subprocess.run(['sh', str(ROOT / 'state.sh'), 'event', event, provider],
             input=json.dumps(payload), text=True, capture_output=True,
-            env=dict(os.environ, RUBIN_STATE_DIR=str(self.base)))
+            env=self.env(**host))
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
+
+    def env(self, **extra):
+        # Each check decides for itself which app the session "runs in".
+        env = {k: v for k, v in os.environ.items() if k not in ('__CFBundleIdentifier', 'TERM_PROGRAM')}
+        return dict(env, RUBIN_STATE_DIR=str(self.base), **extra)
 
     def files(self):
         return [json.loads(p.read_text()) for p in (self.base / 'sessions').glob('*.json')]
@@ -46,7 +52,8 @@ class SessionTests(unittest.TestCase):
         self.assertFalse((self.base / 'sessions').exists())
         self.event('private-id', 'PreToolUse')
         data = self.files()[0]
-        self.assertEqual(set(data), {'id','project','phase','detail','updated','event','provider','fails'})
+        self.assertEqual(set(data), {'id','project','phase','detail','updated','event','provider','fails',
+                                     'agents','helpers','timeline'})
         self.assertNotIn('private', json.dumps(data))
         self.assertEqual(data['project'], 'project')
 
@@ -63,6 +70,52 @@ class SessionTests(unittest.TestCase):
         adapter.record(self.base, 'PostToolUse', payload, timestamp=103)  # no failure to recover from
         self.assertEqual(self.files()[0]['recoveredAt'], 102)
         self.assertNotIn('SECRET', json.dumps(self.files()))
+
+    def test_helpers_are_a_set_and_never_change_the_phase(self):
+        payload = {'session_id': 'abc', 'cwd': '/project'}
+        adapter.record(self.base, 'PreToolUse', payload, timestamp=100, environ={})
+        sub = lambda event, agent, t: adapter.record(self.base, event, dict(payload, agent_id=agent,
+            agent_type='Explore'), timestamp=t, environ={})
+        sub('SubagentStart', 'agent-one', 101)
+        sub('SubagentStart', 'agent-one', 102)  # a resume fires SubagentStart again
+        sub('SubagentStart', 'agent-two', 103)
+        data = self.files()[0]
+        self.assertEqual((data['helpers'], data['phase'], data['event']), (2, 'working', 'PreToolUse'))
+        self.assertNotIn('agent-one', json.dumps(data))
+        self.assertNotIn('Explore', json.dumps(data))
+        adapter.record(self.base, 'Notification', dict(payload, notification_type='permission_prompt'),
+                       timestamp=104, environ={})
+        sub('SubagentStop', 'agent-one', 105)
+        data = self.files()[0]
+        self.assertEqual((data['helpers'], data['phase'], data['detail']), (1, 'waiting', 'Permission requested'))
+        sub('SubagentStop', 'never-started', 106)
+        self.assertEqual(self.files()[0]['helpers'], 1)
+        adapter.record(self.base, 'SubagentStart', payload, timestamp=107, environ={})  # no agent_id
+        self.assertEqual(self.files()[0]['updated'], 106)
+        adapter.record(self.base, 'SessionEnd', payload, timestamp=108, environ={})
+        self.assertEqual((self.files()[0]['helpers'], self.files()[0]['agents']), (0, []))
+
+    def test_timeline_marks_phase_changes_only(self):
+        payload = {'session_id': 'abc', 'cwd': '/project'}
+        for t, event in enumerate(['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest',
+                                   'PreToolUse', 'Stop'], start=10):
+            adapter.record(self.base, event, payload, timestamp=t, environ={})
+        self.assertEqual(self.files()[0]['timeline'],
+                         [[10, 'working'], [13, 'waiting'], [14, 'working'], [15, 'ready']])
+        for t in range(100, 200):
+            adapter.record(self.base, 'Stop' if t % 2 else 'PreToolUse', payload, timestamp=t, environ={})
+        self.assertEqual(len(self.files()[0]['timeline']), adapter.TIMELINE_CAP)
+
+    def test_host_app_is_a_bundle_id_only(self):
+        self.event('abc', 'SessionStart', host={'__CFBundleIdentifier': 'com.googlecode.iterm2'})
+        self.assertEqual(self.files()[0]['host'], 'com.googlecode.iterm2')
+        self.event('abc', 'PreToolUse', host={'__CFBundleIdentifier': 'com.apple.Terminal'})
+        self.assertEqual(self.files()[0]['host'], 'com.googlecode.iterm2')  # kept until a new prompt
+        self.event('abc', 'UserPromptSubmit', host={'__CFBundleIdentifier': 'bad id; rm -rf /'})
+        self.assertEqual(self.files()[0]['host'], 'com.googlecode.iterm2')
+        self.event('xyz', 'SessionStart', host={'TERM_PROGRAM': 'Apple_Terminal'})
+        hosts = sorted(f.get('host') for f in self.files())
+        self.assertEqual(hosts, ['com.apple.Terminal', 'com.googlecode.iterm2'])
 
     def test_late_writer_cannot_overwrite_newer_state(self):
         payload = {'session_id': 'abc', 'cwd': '/project'}
@@ -99,6 +152,10 @@ class SessionTests(unittest.TestCase):
             ours = [h for g in data['hooks']['Stop'] for h in g['hooks'] if '# rubin-buddy' in h['command']]
             self.assertEqual(len(ours), 1)
             self.assertIn('event Stop ' + provider, ours[0]['command'])
+            wired = {e for e, groups in data['hooks'].items()
+                     for g in groups for h in g['hooks'] if '# rubin-buddy' in h['command']}
+            self.assertIn('PermissionRequest', wired)
+            self.assertEqual('SubagentStart' in wired, provider == 'claude')
             subprocess.run(command + ['--remove'], env=env, capture_output=True, check=True)
             self.assertEqual(json.loads(path.read_text()), original)
             self.assertEqual(json.loads(Path(str(path)+'.rubin-bak').read_text()), original)
