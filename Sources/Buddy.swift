@@ -2900,7 +2900,11 @@ final class Buddy: NSObject, NSMenuDelegate {
         menu.addItem(
             item("Follow Claude Code", #selector(toggleFollowClaude), on: hooksWired))
         menu.addItem(item("Follow Codex", #selector(toggleFollowCodex), on: codexHooksWired))
-        menu.addItem(item("Start at Login", #selector(toggleLoginItem), on: LoginItem.isEnabled))
+        // Homebrew starts him with `brew services`; a second LaunchAgent would
+        // start a second copy (the instance lock would turn it away, noisily).
+        if !isHomebrew {
+            menu.addItem(item("Start at Login", #selector(toggleLoginItem), on: LoginItem.isEnabled))
+        }
 
         let versionLabel = NSMenuItem(
             title: isManagedInstall
