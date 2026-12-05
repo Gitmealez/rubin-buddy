@@ -125,3 +125,13 @@ jobs:
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File windows/tests/check-install.ps1 -Source (Get-Location).Path -Work "$env:RUNNER_TEMP/t4"
           exit $LASTEXITCODE
+
+      # The installer's signed-build path: unsigned, mismatched or missing
+      # downloads fall back to source; a build validly signed by the publisher
+      # in windows/signing.json is used. The runner trusts a throwaway test
+      # certificate for this step only (it has admin; never do this on a PC).
+      - name: Installer's signed-build checks
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File windows/tests/check-signed-build.ps1 -Source (Get-Location).Path -Work "$env:RUNNER_TEMP/t5" -TrustTestSigner
+          exit $LASTEXITCODE

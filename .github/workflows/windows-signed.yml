@@ -1,0 +1,104 @@
+name: Signed Windows build
+
+# Builds rick.exe exactly as install.ps1 would, signs it with Azure Artifact
+# Signing, and attaches it (with its SHA-256) to the GitHub release for that
+# version. install.ps1 uses it when the checksum matches and the signature is
+# valid and from the publisher in windows/signing.json; otherwise it builds
+# from source as before. Smart App Control only runs signed apps, so this is
+# what lets Rick run on PCs that have it on.
+#
+# Runs after every release (called by release.yml), or by hand for any ref.
+# Does nothing until signing is set up: see windows/SIGNING.md.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit or branch to build
+        type: string
+        default: main
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  sign:
+    # Repository variables, set once signing exists (windows/SIGNING.md).
+    if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Build with the built-in C# compiler
+        id: build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+          & $csc /nologo /target:winexe /optimize+ /codepage:65001 /out:dist/rick.exe `
+            /reference:System.Web.Extensions.dll /reference:System.Drawing.dll `
+            /reference:System.Windows.Forms.dll /reference:System.Core.dll `
+            (Get-ChildItem windows/src -Filter *.cs | ForEach-Object FullName)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "version=$((Get-Content VERSION -Raw).Trim())" >> $env:GITHUB_OUTPUT
+
+      - name: Sign in to Azure (OIDC, no stored passwords)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign with Artifact Signing
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\dist\rick.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Check the signature and the publisher installers expect
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature dist/rick.exe
+          if ($sig.Status -ne 'Valid') { Write-Error "signature is $($sig.Status)"; exit 1 }
+          $subject = $sig.SignerCertificate.Subject
+          Write-Host "Signed by: $subject"
+          "### Signed by`n`n``$subject``" >> $env:GITHUB_STEP_SUMMARY
+          if (Test-Path windows/signing.json) {
+            $expected = [string](Get-Content windows/signing.json -Raw | ConvertFrom-Json).subject
+            if ($expected -ne $subject) {
+              Write-Error "windows/signing.json names '$expected'; installers would refuse this build"
+              exit 1
+            }
+          } else {
+            Write-Host "::warning::Installers won't use signed builds until windows/signing.json names: $subject"
+          }
+          ((Get-FileHash -Algorithm SHA256 dist/rick.exe).Hash.ToLowerInvariant() + '  rick.exe') |
+            Set-Content dist/rick.exe.sha256 -Encoding ascii
+
+      - name: Attach to the release for this version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          $tag = "v$env:VERSION"
+          gh release view $tag --json tagName *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --target (git rev-parse HEAD) --title "Rick $env:VERSION" `
+              --notes "Rick $env:VERSION. Installs and updates on Windows use the signed rick.exe attached here."
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          gh release upload $tag dist/rick.exe dist/rick.exe.sha256 --clobber
