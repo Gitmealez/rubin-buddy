@@ -48,6 +48,13 @@ Build by hand from the repo root:
 A dev build in `windows\build` finds `frames\`, `lines.txt` and `VERSION` by
 looking a few folders up, so it runs straight from a checkout.
 
+**Smart App Control and app policies.** Building locally avoids SmartScreen,
+but not everything: a PC with Smart App Control on, or a policy that only
+allows signed apps (Windows Defender Application Control), blocks any unsigned
+program, a freshly compiled one included. The installer notices and says so
+instead of failing; Rick stays installed but can't run on that PC. Signing the
+build would fix it. Until then it's a known limit.
+
 ## What's where
 
 | File | What it does |

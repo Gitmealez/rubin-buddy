@@ -45,10 +45,31 @@ function Install-Rick {
         $info.UseShellExecute = $false
         $info.RedirectStandardOutput = $true
         $info.CreateNoWindow = $true
-        $process = [Diagnostics.Process]::Start($info)
+        try {
+            $process = [Diagnostics.Process]::Start($info)
+        } catch {
+            # Smart App Control or an organization's app policy can refuse to
+            # run anything unsigned, and a program built on this PC is unsigned.
+            Test-Blocked $_.Exception
+            return [pscustomobject]@{ Code = -1; Output = $_.Exception.Message }
+        }
         $output = $process.StandardOutput.ReadToEnd()
         $process.WaitForExit()
         return [pscustomobject]@{ Code = $process.ExitCode; Output = $output.TrimEnd() }
+    }
+
+    $script:blockedByPolicy = $false
+    function Test-Blocked($exception) {
+        $text = ''
+        for ($e = $exception; $e; $e = $e.InnerException) { $text += ' ' + $e.Message }
+        if ($text -match 'Application Control|Device Guard|Smart App Control|blocked') { $script:blockedByPolicy = $true }
+    }
+    function Say-Blocked {
+        Write-Host ''
+        Say 'Windows blocked Rick from starting. This PC only runs signed apps'
+        Say '(Smart App Control, or a policy set by whoever manages it), and Rick'
+        Say 'is built right here from source, so he is not signed. He is installed,'
+        Say 'but Windows will not let him run on this PC for now.'
     }
 
     # Rick listens for this named event and leaves cleanly (no ghost tray icon).
@@ -186,6 +207,7 @@ function Install-Rick {
         # --- start -----------------------------------------------------------
         if ($NoStartup) {
             Say "Installed $version in $Dest."
+            if ($script:blockedByPolicy) { Say-Blocked }
         } else {
             if ($startup) {
                 Set-ItemProperty -Path $RunKey -Name 'Rick' -Value ('"' + $Exe + '"')
@@ -204,9 +226,13 @@ function Install-Rick {
             Set-ItemProperty -Path $AppsKey -Name 'NoModify' -Value 1 -Type DWord
             Set-ItemProperty -Path $AppsKey -Name 'NoRepair' -Value 1 -Type DWord
 
-            Start-Process -FilePath $Exe -WorkingDirectory $Dest
+            if (-not $script:blockedByPolicy) {
+                try { Start-Process -FilePath $Exe -WorkingDirectory $Dest -ErrorAction Stop }
+                catch { Test-Blocked $_.Exception; if (-not $script:blockedByPolicy) { throw } }
+            }
+            if ($script:blockedByPolicy) { Say-Blocked }
             $started = $false
-            for ($i = 0; $i -lt 25 -and -not $started; $i++) {
+            for ($i = 0; $i -lt 25 -and -not $started -and -not $script:blockedByPolicy; $i++) {
                 Start-Sleep -Milliseconds 200
                 $started = [bool](Get-Process -Name rick -ErrorAction SilentlyContinue | Where-Object {
                     try { $_.Path -eq $Exe } catch { $false } })

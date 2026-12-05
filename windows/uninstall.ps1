@@ -78,11 +78,21 @@ function Uninstall-Rick([bool]$PauseAtEnd) {
         }
     }
 
-    for ($i = 0; $i -lt 10 -and (Test-Path $Dest); $i++) {
-        Remove-Item -Recurse -Force -Path $Dest -ErrorAction SilentlyContinue
-        if (Test-Path $Dest) { Start-Sleep -Milliseconds 300 }
+    # Only ever delete a folder that is plainly his: a stray RUBIN_HOME must
+    # never turn this into a recursive delete of something else.
+    $looksLikeRick = (Test-Path (Join-Path $Dest 'VERSION')) -and (Test-Path (Join-Path $Dest 'frames')) `
+        -and ((Test-Path (Join-Path $Dest 'rick.exe')) -or (Test-Path (Join-Path $Dest 'uninstall.ps1')))
+    if (-not (Test-Path $Dest)) {
+        # Nothing left to delete.
+    } elseif (-not $looksLikeRick) {
+        Say "$Dest doesn't look like Rick's folder, so it was left alone."
+    } else {
+        for ($i = 0; $i -lt 10 -and (Test-Path $Dest); $i++) {
+            Remove-Item -Recurse -Force -Path $Dest -ErrorAction SilentlyContinue
+            if (Test-Path $Dest) { Start-Sleep -Milliseconds 300 }
+        }
+        if (Test-Path $Dest) { Say "Couldn't delete everything in $Dest. Remove what's left by hand." }
     }
-    if (Test-Path $Dest) { Say "Couldn't delete everything in $Dest. Remove what's left by hand." }
 
     Say 'Done. He was never precious about it.'
     Write-Host ''
