@@ -1,0 +1,9 @@
+# Built locally by install.ps1 / csc, never committed: nobody should end up
+# running a binary they didn't compile.
+build/
+*.exe
+*.pdb
+# what a dev build writes beside itself
+prefs.json
+prefs.json.tmp
+rick.log
