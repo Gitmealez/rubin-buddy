@@ -53,6 +53,17 @@ jobs:
           node build-site.js
           node --check site/preview.js
 
+      # Installers from before 2.0 compile a single Buddy.swift at the repo
+      # root; build-site.js generates it from Sources/. Build it their way.
+      - name: Single-file build for pre-2.0 installers
+        run: |
+          git diff --exit-code -- Buddy.swift || {
+            echo "::error::Buddy.swift is stale. Run node build-site.js and commit it."
+            exit 1
+          }
+          swiftc -O Buddy.swift -o /tmp/buddy-single
+          cp /tmp/buddy-single ./buddy-single && ./buddy-single --version && rm buddy-single
+
       - name: Render panels and frames to PNG
         run: |
           mkdir -p /tmp/render

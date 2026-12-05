@@ -115,8 +115,10 @@ jobs:
           printf '%s' "$major.$minor.$((patch + 1))" > VERSION
           echo "Released $(cat VERSION) (was $current)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Refresh website preview and stable installer
-        run: node build-site.js
+      - name: Refresh website preview, stable installers, and single-file Buddy.swift
+        run: |
+          node build-site.js
+          swiftc -O Buddy.swift -o /tmp/buddy-single
 
       - name: Commit and push (with retry)
         run: |
@@ -125,7 +127,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           # site/ changes here are only what build-site.js generated: the
           # preview data, five images, and the stable install.sh / install.ps1.
-          git add -A -- VERSION frames preview.png site
+          git add -A -- VERSION frames preview.png site Buddy.swift
           git commit -m "Release $(cat VERSION)"
           # A docs-only push can land while this runs; rebase and retry rather
           # than losing the release.
