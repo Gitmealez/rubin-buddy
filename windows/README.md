@@ -59,9 +59,12 @@ looking a few folders up, so it runs straight from a checkout.
 **Smart App Control and app policies.** Building locally avoids SmartScreen,
 but not everything: a PC with Smart App Control on, or a policy that only
 allows signed apps (Windows Defender Application Control), blocks any unsigned
-program, a freshly compiled one included. The installer notices and says so
-instead of failing; Rick stays installed but can't run on that PC. Signing the
-build would fix it. Until then it's a known limit.
+program, a freshly compiled one included. So when a version has a signed
+`rick.exe` on its GitHub release, the installer uses that instead, but only if
+its checksum matches and Windows says it's validly signed by the publisher in
+`windows/signing.json`; otherwise it builds from source. Signing is set up once
+by the owner: see [SIGNING.md](SIGNING.md). Until it is, those PCs can't run
+Rick, and the installer says so instead of failing.
 
 ## What's where
 

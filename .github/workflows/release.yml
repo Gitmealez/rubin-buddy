@@ -50,6 +50,8 @@ jobs:
     # workflow. Ignoring our own pushes is what stops it looping.
     if: github.actor != 'github-actions[bot]'
     runs-on: macos-latest
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
 
     steps:
       - uses: actions/checkout@v4
@@ -121,6 +123,7 @@ jobs:
           swiftc -O Buddy.swift -o /tmp/buddy-single
 
       - name: Commit and push (with retry)
+        id: push
         run: |
           set -eu
           git config user.name  'github-actions[bot]'
@@ -137,3 +140,16 @@ jobs:
             [ "$n" -ge 3 ] && { echo "push failed after 3 attempts" >&2; exit 1; }
             git pull --rebase origin main
           done
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # The same version as a signed rick.exe on its GitHub release, for PCs
+  # with Smart App Control. Skipped until signing is set up (windows/SIGNING.md).
+  windows-signed:
+    needs: release
+    uses: ./.github/workflows/windows-signed.yml
+    with:
+      ref: ${{ needs.release.outputs.sha }}
+    secrets: inherit
+    permissions:
+      contents: write
+      id-token: write

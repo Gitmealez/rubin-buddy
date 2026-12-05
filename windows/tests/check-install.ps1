@@ -95,5 +95,8 @@ Check 'Rick hooks removed, user hook kept' ((Get-Content $settings -Raw) -notmat
 $runAfter = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Rick -ErrorAction SilentlyContinue)
 Check 'real Run key untouched' ([string]$runBefore.Rick -eq [string]$runAfter.Rick)
 Check 'real Apps entry untouched' ($appsBefore -eq (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Rick'))
-Check 'no rick.exe left running' (-not (Get-Process rick -ErrorAction SilentlyContinue))
-if ($fails) { Write-Output "$fails FAILED" } else { Write-Output 'all passed' }
+# Only copies started from this test's folders: a real Rick on this PC is fine.
+$leftovers = @(Get-Process rick -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -like ($Work + '*') } catch { $false } })
+Check 'no rick.exe left running' ($leftovers.Count -eq 0)
+if ($fails) { Write-Output "$fails FAILED"; exit 1 }
+Write-Output 'all passed'
