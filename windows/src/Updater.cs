@@ -105,6 +105,28 @@ namespace Rick
             }
         }
 
+        static byte[] DownloadInstaller(string url)
+        {
+            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
+            request.Timeout = 30000;
+            request.ReadWriteTimeout = 30000;
+            request.UserAgent = "rick-buddy-windows";
+            request.CachePolicy = new RequestCachePolicy(RequestCacheLevel.NoCacheNoStore);
+            byte[] body;
+            using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+            using (Stream stream = response.GetResponseStream())
+            using (MemoryStream memory = new MemoryStream())
+            {
+                if (response.StatusCode != HttpStatusCode.OK) throw new WebException("HTTP " + (int)response.StatusCode);
+                stream.CopyTo(memory);
+                body = memory.ToArray();
+            }
+            string script = Encoding.UTF8.GetString(body);
+            if (body.Length < 200 || body.Length > 2 * 1024 * 1024 || script.IndexOf("function", StringComparison.Ordinal) < 0)
+                throw new InvalidDataException("that doesn't look like the installer");
+            return body;
+        }
+
         /// Downloads install.ps1 to a temp file (never piped: a dropped
         /// connection must not run half a script) and runs it hidden and
         /// headless. Success replaces and restarts this very process; the
@@ -117,23 +139,19 @@ namespace Rick
                 "rick-install-" + Process.GetCurrentProcess().Id + "-" + Environment.TickCount + ".ps1");
             try
             {
-                HttpWebRequest request = (HttpWebRequest)WebRequest.Create(InstallerUrl);
-                request.Timeout = 30000;
-                request.ReadWriteTimeout = 30000;
-                request.UserAgent = "rick-buddy-windows";
-                request.CachePolicy = new RequestCachePolicy(RequestCacheLevel.NoCacheNoStore);
-                byte[] body;
-                using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
-                using (Stream stream = response.GetResponseStream())
-                using (MemoryStream memory = new MemoryStream())
+                // The website first; GitHub when the website is down or stale
+                // enough not to have it. Same file either way.
+                string[] urls = new string[] {
+                    InstallerUrl,
+                    "https://raw.githubusercontent.com/" + Repo + "/" + branch + "/windows/install.ps1" };
+                byte[] body = null;
+                Exception last = null;
+                foreach (string url in urls)
                 {
-                    if (response.StatusCode != HttpStatusCode.OK) throw new WebException("HTTP " + (int)response.StatusCode);
-                    stream.CopyTo(memory);
-                    body = memory.ToArray();
+                    try { body = DownloadInstaller(url); break; }
+                    catch (Exception e) { last = e; Log.Write("update download from " + url + ": " + e.Message); }
                 }
-                string script = Encoding.UTF8.GetString(body);
-                if (body.Length < 200 || body.Length > 2 * 1024 * 1024 || script.IndexOf("function", StringComparison.Ordinal) < 0)
-                    throw new InvalidDataException("that doesn't look like the installer");
+                if (body == null) throw last ?? new WebException("no installer");
                 File.WriteAllBytes(temp, body);
             }
             catch (Exception e)
