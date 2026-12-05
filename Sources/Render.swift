@@ -57,6 +57,7 @@ enum Render {
     static func run(to directory: URL, sprites: SpriteSet) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         frameSheet(sprites, to: directory.appendingPathComponent("frames.png"))
+        renderScene(to: directory.appendingPathComponent("scene.png"), sprites: sprites)
         for (name, appearance) in [("light", NSAppearance(named: .aqua)), ("dark", NSAppearance(named: .darkAqua))] {
             renderPanels(to: directory, suffix: name, sprites: sprites, appearance: appearance)
         }

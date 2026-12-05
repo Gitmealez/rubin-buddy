@@ -14,7 +14,17 @@ import UniformTypeIdentifiers
 /// buddy that won't start.
 enum Updater {
     static let repo = "Gitmealez/rubin-buddy"
-    static let branch = "main"
+    /// "beta" when you opted in from the menu (or installed with
+    /// RUBIN_BRANCH=beta); install.sh reads the same file, so the check and the
+    /// install always agree on where updates come from.
+    static var channelFile: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".rubin-buddy/channel")
+    }
+    static var branch: String {
+        let word = (try? String(contentsOf: channelFile, encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return word == "beta" ? "beta" : "main"
+    }
 
     /// The contents API, not raw.githubusercontent.com. Raw serves a cached copy
     /// for about five minutes — irrelevant for the periodic check, but it makes a

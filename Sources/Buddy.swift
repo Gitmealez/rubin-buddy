@@ -188,6 +188,21 @@ final class Buddy: NSObject, NSMenuDelegate {
     private var lastMoment = ""
     private var minuteTicks = 0
 
+    // 2.0: a little helper for every running subagent, in a child window
+    // beside him like the candle.
+    private var helpersWindow: NSWindow?
+    private let helpersView = HelpersView(frame: .zero)
+    /// The permission wait he last knocked for: one knock per request.
+    private var knockedFor = ""
+    /// News to tell (2.0): he waved, and the next click opens What's New.
+    private var newsPending = false
+    private var welcomeWindow: NSPanel?
+    private var welcomeIsFirstRun = false
+    private static let welcomeKey = "buddyWelcomeVersion"
+    /// A line under the companion panel: "Saved on this Mac." and the like.
+    private var panelNotice = ""
+    private var hostNameCache: [String: String] = [:]
+
     // The candle for a quiet sit, in a child window beside him.
     private var candleWindow: NSWindow?
     private let candleView = SpriteView(frame: .zero)
@@ -395,6 +410,12 @@ final class Buddy: NSObject, NSMenuDelegate {
                 self.cancelBreath(standUp: true)
                 return
             }
+            if self.newsPending {
+                self.presentWelcome()
+                return
+            }
+            // An agent is waiting on you: he takes you to it.
+            if self.takeMeToWaitingSession() { return }
             if self.isFocusing { self.speakLine(); return }
             // Waiting on you, eyes on you: a nod would drop the shades and lose
             // the waiting posture. He's already giving you his attention. And
@@ -460,6 +481,26 @@ final class Buddy: NSObject, NSMenuDelegate {
         installStatusItem()
         scheduleNextLine()
         scheduleNextFidget()
+        helpersView.frames = sprites.animations["helper"]?.frames ?? []
+
+        // 2.0. New here: a welcome card, a moment after he appears. Had him
+        // before: a wave and "click me", never a window popping up mid-typing
+        // after an auto-update. The 1.x one-liners are covered by the card.
+        if preferences.string(forKey: Self.welcomeKey) != "2" {
+            preferences.set("2", forKey: Self.welcomeKey)
+            for key in ["buddyNews3", "buddyNews4", "buddyWelcome2"] { preferences.set(true, forKey: key) }
+            if returning {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+                    guard let self, !self.isBreathing, !self.isFocusing else { return }
+                    self.newsPending = true
+                    if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { self.request("wave") }
+                    if !self.inQuietHour { self.say("I’m 2.0 now. Click me for what’s new.") }
+                }
+            } else {
+                welcomeIsFirstRun = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in self?.presentWelcome() }
+            }
+        }
 
         if !preferences.bool(forKey: "buddyWelcome2") {
             preferences.set(true, forKey: "buddyWelcome2")
@@ -838,6 +879,9 @@ final class Buddy: NSObject, NSMenuDelegate {
         stepFling()
         stepGlow()
         stepCandle()
+        if helpersWindow?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            helpersView.step()
+        }
 
         // Moments in the groove: a cup pressed to the ear, a finger up, a sway.
         if currentAnimation != "groove", !Self.musicStates.contains(currentAnimation) {
@@ -1589,7 +1633,7 @@ final class Buddy: NSObject, NSMenuDelegate {
             scheduleNextFidget()
         }
 
-        if name == "glasses" || name == "look" {
+        if name == "glasses" || name == "look" || name == "knock" {
             if waitingSince == nil {
                 waitingSince = now
                 saidWaitingLine = false
@@ -1990,7 +2034,9 @@ final class Buddy: NSObject, NSMenuDelegate {
             }
             guard self.isManagedInstall else {
                 if userAsked {
-                    self.say(Bundle.main.bundleURL.pathExtension == "app"
+                    self.say(self.isHomebrew
+                        ? "\(remote) is out. brew upgrade rick"
+                        : Bundle.main.bundleURL.pathExtension == "app"
                         ? "\(remote) is out. Visit rick-buddy.netlify.app to update."
                         : "\(remote) is out. Developer build — git pull.")
                 }
@@ -2099,6 +2145,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         sessions = AgentSession.ordered(all, at: now, acknowledged: acknowledged)
         claudeWorking = sessions.contains { $0.effectivePhase(at: now) == "working" }
         reactToTurns(all)
+        updateHelpers()
         let currentIDs = Set(all.map(\.id))
         acknowledged = acknowledged.filter { currentIDs.contains($0.key) }
         let signature = sessions.first.map { "\($0.id):\($0.effectivePhase(at: now)):\($0.updated)" } ?? "none"
@@ -2109,7 +2156,21 @@ final class Buddy: NSObject, NSMenuDelegate {
             if !isFocusing && !isBreathing { request(withMusic("idle")) }
             return
         }
-        let event = agentPose(first)
+        var event = agentPose(first)
+        // A new permission request: a knock on the glass, once, and which
+        // project is asking. Other waits just get the shades up.
+        let knockKey = "\(first.id):\(first.phaseSince)"
+        if event == "glasses", first.detail == "Permission requested", knockKey != knockedFor {
+            knockedFor = knockKey
+            if !isDragging, hop == nil, fling == nil,
+                !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            {
+                event = "knock"
+            }
+            if canSpeakIgnoringCooldown() {
+                say("\(first.agentName)’s asking you something in \(first.project).")
+            }
+        }
         noteStateEvent(event)
         guard !isFocusing, !isBreathing else { return }
         let pose = withMusic(event == "nod" && lastRunWasLong ? "proud" : event)
@@ -2184,16 +2245,18 @@ final class Buddy: NSObject, NSMenuDelegate {
             let panel = CompanionPanel()
             panel.icon = sprites.animations["idle"]?.frames.first?.image(wearing: outfit)
             panel.onAction = { [weak self] action in self?.performCompanionAction(action) }
+            panel.onResize = { [weak self] in self?.resizeCompanion() }
             companionPanel = panel
             _ = panel.view
         }
         if lastSaid.isEmpty { speakLine() }
-        refreshPanel()
+        panelNotice = ""
+        refreshPanel(force: true)
         NSApp.activate(ignoringOtherApps: true)
         guard let content = companionPanel else { return }
         content.view.layoutSubtreeIfNeeded()
         if companionWindow == nil {
-            let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 346, height: 520),
+            let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: CompanionPanel.width, height: 520),
                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
             panel.title = "Rick"
             panel.isReleasedWhenClosed = false
@@ -2202,7 +2265,7 @@ final class Buddy: NSObject, NSMenuDelegate {
             companionWindow = panel
         }
         if let panel = companionWindow {
-            panel.setContentSize(NSSize(width: 346, height: content.view.fittingSize.height))
+            panel.setContentSize(NSSize(width: CompanionPanel.width, height: content.view.fittingSize.height))
             let area = (button.window?.screen ?? NSScreen.main)?.visibleFrame ?? .zero
             let anchor = button.window?.frame.midX ?? area.maxX
             panel.setFrameOrigin(NSPoint(x: min(max(area.minX + 12, anchor - panel.frame.width / 2), area.maxX - panel.frame.width - 12),
@@ -2219,6 +2282,12 @@ final class Buddy: NSObject, NSMenuDelegate {
         case "keep": keepThought()
         case "picture": copyThoughtPicture()
         case "saved": companionWindow?.close(); showSavedThoughts()
+        case "whatsnew": companionWindow?.close(); presentWelcome()
+        case let go where go.hasPrefix("go:"):
+            let id = String(go.dropFirst(3))
+            if let host = sessions.first(where: { $0.id == id })?.host, takeMeThere(host) {
+                companionWindow?.close()
+            }
         case "review":
             for session in sessions where session.phase == "ready" { acknowledged[session.id] = session.updated }
             preferences.set(acknowledged, forKey: "buddyReviewed")
@@ -2233,8 +2302,9 @@ final class Buddy: NSObject, NSMenuDelegate {
         refreshPanel()
     }
 
-    private func refreshPanel() {
-        let phase = sessions.first?.effectivePhase(at: Date().timeIntervalSince1970)
+    private func refreshPanel(force: Bool = false) {
+        let now = Date().timeIntervalSince1970
+        let phase = sessions.first?.effectivePhase(at: now)
         let title: String
         switch phase {
         case "waiting": title = " Needs you"
@@ -2245,25 +2315,232 @@ final class Buddy: NSObject, NSMenuDelegate {
         }
         statusItem?.button?.title = showStatusLabel ? title : ""
         statusItem?.button?.toolTip = "Rick · \(sessionTitle)"
-        guard let panel = companionPanel else { return }
-        panel.statusLabel.stringValue = sessionTitle
-        let details = sessions.prefix(4).map { session in
-            let detail = session.effectivePhase(at: Date().timeIntervalSince1970) == "unknown"
-                ? "No recent activity; status unknown" : session.detail
-            return "\(session.agentName) · \(session.project) · \(detail)"
+        guard let panel = companionPanel, force || companionWindow?.isVisible == true else { return }
+        var model = PanelModel()
+        model.status = sessionHeadline
+        model.statusPhase = phase
+        let pose = phase == "waiting" ? "look" : phase == "working" ? "think" : "idle"
+        model.pose = sprites.animations[pose]?.frames.first?.image(wearing: outfit)
+        model.version = localVersion
+        model.sessions = sessions
+        model.now = now
+        for host in Set(sessions.compactMap(\.host)) where hostNameCache[host] == nil {
+            hostNameCache[host] = appName(host)
         }
-        panel.detailLabel.stringValue = details.isEmpty
-            ? (codexHooksWired ? "Open a new session after trusting Rick’s hooks in Codex /hooks." : hooksWired ? "Open a new Claude Code session to see its status." : "Works on his own. Connect Claude Code or Codex in Settings.")
-            : details.joined(separator: "\n") + (sessions.count > 4 ? "\n+\(sessions.count - 4) more sessions" : "")
-        panel.thoughtLabel.stringValue = lastSaid.isEmpty ? "Here when you need me." : "“\(lastSaid)”"
-        panel.keepButton.title = keptThoughts.contains(lastSaid) ? "Thought kept ✓" : "Keep this thought"
-        panel.keepButton.isEnabled = !lastSaid.isEmpty && !keptThoughts.contains(lastSaid)
-        panel.focusButton.title = isFocusing
-            ? "End our sit · \(max(1, Int(ceil(focusUntil!.timeIntervalSinceNow / 60)))) min left"
-            : "Sit with me · 25 minutes"
-        panel.breathButton.title = isBreathing ? "End our breath" : "Take a breath · 1 minute"
-        panel.quietButton.title = inQuietHour ? "End quiet hour" : "A little quiet · 1 hour"
-        panel.reviewButton.isHidden = !sessions.contains { $0.phase == "ready" }
+        model.hostNames = hostNameCache
+        model.emptyHint = codexHooksWired
+            ? "Open a new session after trusting Rick’s hooks in Codex /hooks."
+            : hooksWired ? "Open a new Claude Code session to see its status here."
+            : "Works on his own. Connect Claude Code or Codex in Settings."
+        model.thought = lastSaid
+        model.thoughtKept = !lastSaid.isEmpty && keptThoughts.contains(lastSaid)
+        model.focusing = isFocusing
+        model.focusMinutesLeft = focusUntil.map { Int(ceil($0.timeIntervalSinceNow / 60)) } ?? 0
+        model.breathing = isBreathing
+        model.quiet = inQuietHour
+        model.canClearReady = sessions.contains { $0.phase == "ready" }
+        model.notice = panelNotice
+        panel.update(model)
+    }
+
+    /// The panel's status line: who, what, and where.
+    private var sessionHeadline: String {
+        let now = Date().timeIntervalSince1970
+        guard let session = sessions.first else { return sessionTitle }
+        let working = sessions.filter { $0.effectivePhase(at: now) == "working" }.count
+        switch session.effectivePhase(at: now) {
+        case "waiting": return "\(session.agentName) needs you in \(session.project)"
+        case "working": return working > 1 ? "\(working) sessions working" : "\(session.agentName) is working in \(session.project)"
+        case "ready": return "\(session.project) is ready for review"
+        default: return sessionTitle
+        }
+    }
+
+    /// Keeps the panel's top edge where it was as rows come and go.
+    private func resizeCompanion() {
+        guard let panel = companionWindow, panel.isVisible, let content = companionPanel else { return }
+        let target = panel.frameRect(forContentRect: NSRect(
+            x: 0, y: 0, width: CompanionPanel.width, height: content.view.fittingSize.height))
+        var frame = panel.frame
+        frame.origin.y += frame.height - target.height
+        frame.size = target.size
+        panel.setFrame(frame, display: true)
+    }
+
+    // MARK: take me there (2.0)
+
+    private func appName(_ bundleID: String) -> String? {
+        if let name = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.localizedName {
+            return name
+        }
+        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)?
+            .deletingPathExtension().lastPathComponent
+    }
+
+    /// An agent is waiting on you, and its session said which app it runs in:
+    /// a click on him goes there.
+    private func takeMeToWaitingSession() -> Bool {
+        let now = Date().timeIntervalSince1970
+        guard let session = sessions.first, session.effectivePhase(at: now) == "waiting",
+            let host = session.host
+        else { return false }
+        return takeMeThere(host)
+    }
+
+    @discardableResult
+    private func takeMeThere(_ bundleID: String) -> Bool {
+        if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
+            if #available(macOS 14.0, *) {
+                _ = running.activate()
+            } else {
+                _ = running.activate(options: [.activateIgnoringOtherApps])
+            }
+            return true
+        }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return false }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        return true
+    }
+
+    // MARK: helpers (2.0)
+
+    /// Subagents running across every live session.
+    private var totalHelpers: Int {
+        let now = Date().timeIntervalSince1970
+        return sessions.filter { $0.effectivePhase(at: now) != "unknown" }.reduce(0) { $0 + $1.helperCount }
+    }
+
+    private func updateHelpers() {
+        let count = window.isVisible ? totalHelpers : 0
+        helpersView.count = count
+        guard count > 0, !helpersView.frames.isEmpty else {
+            if let helpers = helpersWindow, helpers.isVisible {
+                window.removeChildWindow(helpers)
+                helpers.orderOut(nil)
+            }
+            return
+        }
+        if helpersWindow == nil {
+            let helpers = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 10, height: 10),
+                styleMask: .borderless, backing: .buffered, defer: false)
+            helpers.isOpaque = false
+            helpers.backgroundColor = .clear
+            helpers.hasShadow = false
+            helpers.ignoresMouseEvents = true
+            helpers.level = .floating
+            helpers.collectionBehavior = [.canJoinAllSpaces, .stationary]
+            helpers.contentView = helpersView
+            helpersWindow = helpers
+        }
+        positionHelpers()
+        if let helpers = helpersWindow, helpers.parent == nil {
+            window.addChildWindow(helpers, ordered: .below)
+            helpers.orderFront(nil)
+        }
+    }
+
+    /// Beside him on the same ground: to his left, or his right when the
+    /// screen's edge is too close.
+    private func positionHelpers() {
+        guard let helpers = helpersWindow else { return }
+        helpersView.pixel = pixel
+        let width = max(1, helpersView.neededWidth)
+        let area = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
+        // His canvas has a couple of empty pixels either side.
+        let left = window.frame.minX + 2 * pixel - width
+        helpersView.growsLeft = left >= area.minX || window.frame.maxX + width > area.maxX
+        let x = helpersView.growsLeft ? left : window.frame.maxX - 2 * pixel
+        let frame = NSRect(x: x, y: window.frame.minY, width: width, height: spriteSize().height)
+        if helpers.frame != frame { helpers.setFrame(frame, display: true) }
+    }
+
+    // MARK: welcome (2.0)
+
+    @objc private func presentWelcome() {
+        newsPending = false
+        if let existing = welcomeWindow, existing.isVisible {
+            existing.makeKeyAndOrderFront(nil)
+            return
+        }
+        let welcome = WelcomePanel()
+        welcome.icon = (sprites.animations["wave"] ?? sprites.animations["idle"])?.frames.first?.image(wearing: outfit)
+        welcome.returning = !welcomeIsFirstRun
+        welcomeIsFirstRun = false
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        var choices: [WelcomePanel.Choice] = []
+        if hooksWired || FileManager.default.fileExists(atPath: home.appendingPathComponent(".claude").path) {
+            choices.append(.init(id: "claude", title: "Follow Claude Code",
+                                 note: "Status, helpers and knocks. Never your prompts or code."))
+        }
+        if codexHooksWired || FileManager.default.fileExists(atPath: home.appendingPathComponent(".codex").path) {
+            choices.append(.init(id: "codex", title: "Follow Codex", note: "Then trust his hooks in Codex /hooks."))
+        }
+        choices.append(.init(id: "perch", title: "Stand on your window", note: ""))
+        choices.append(.init(id: "groove", title: "Headphones when music plays", note: ""))
+        if isManagedInstall { choices.append(.init(id: "login", title: "Start at login", note: "")) }
+        welcome.choices = choices
+        welcome.isOn = { [weak self] id in self?.welcomeState(id) ?? false }
+        welcome.onToggle = { [weak self] id, on in
+            guard let self, self.welcomeState(id) != on else { return }
+            switch id {
+            case "claude": self.toggleFollowClaude()
+            case "codex": self.toggleFollowCodex()
+            case "perch": self.togglePerch()
+            case "groove": self.toggleGroove()
+            case "login": self.toggleLoginItem()
+            default: break
+            }
+        }
+        welcome.onDone = { [weak self] in self?.welcomeWindow?.close() }
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: WelcomePanel.width, height: 600),
+            styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        panel.titlebarAppearsTransparent = true
+        panel.titleVisibility = .hidden
+        panel.isReleasedWhenClosed = false
+        panel.level = .floating
+        panel.contentViewController = welcome
+        panel.setContentSize(NSSize(width: WelcomePanel.width, height: welcome.view.fittingSize.height))
+        panel.center()
+        welcomeWindow = panel
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, !isFocusing, !isBreathing {
+            request("wave")
+        }
+    }
+
+    private func welcomeState(_ id: String) -> Bool {
+        switch id {
+        case "claude": return hooksWired
+        case "codex": return codexHooksWired
+        case "perch": return perchEnabled
+        case "groove": return grooveEnabled
+        case "login": return LoginItem.isEnabled
+        default: return false
+        }
+    }
+
+    // MARK: beta updates (2.0)
+
+    @objc private func toggleBeta() {
+        let beta = Updater.branch != "beta"
+        if beta {
+            try? "beta".write(to: Updater.channelFile, atomically: true, encoding: .utf8)
+        } else {
+            try? FileManager.default.removeItem(at: Updater.channelFile)
+        }
+        say(beta ? "Beta updates on. New things arrive a little early." : "Back to regular updates.")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            self?.checkForUpdates(userAsked: false)
+        }
+    }
+
+    /// Installed with Homebrew: brew does the updating.
+    private var isHomebrew: Bool {
+        let path = appDirectory.resolvingSymlinksInPath().path
+        return path.contains("/Cellar/rick/") || path.contains("/opt/rick/")
     }
 
     @objc private func toggleFocus() {
@@ -2298,7 +2575,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         guard !lastSaid.isEmpty else { return }
         var thoughts = keptThoughts
         if !thoughts.contains(lastSaid) { thoughts.insert(lastSaid, at: 0); keptThoughts = thoughts }
-        companionPanel?.noticeLabel.stringValue = "Saved on this Mac."
+        panelNotice = "Saved on this Mac."
         refreshPanel()
     }
 
@@ -2340,7 +2617,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setData(png, forType: .png)
         NSPasteboard.general.setData(tiff, forType: .tiff)
-        companionPanel?.noticeLabel.stringValue = "Picture copied. Paste it wherever you like."
+        panelNotice = "Picture copied. Paste it wherever you like."
     }
 
     /// A few seconds of him on paper for sharing: breathing, the glint, the
@@ -2518,6 +2795,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         let menu = NSMenu()
 
         menu.addItem(item("Open Companion", #selector(openCompanion)))
+        menu.addItem(item("What’s New in 2.0", #selector(presentWelcome)))
         menu.addItem(item(isFocusing ? "End Our Sit" : "Sit with Me · 25 Minutes", #selector(toggleFocus)))
         menu.addItem(item("Saved Thoughts", #selector(showSavedThoughts)))
         menu.addItem(.separator())
@@ -2626,7 +2904,8 @@ final class Buddy: NSObject, NSMenuDelegate {
 
         let versionLabel = NSMenuItem(
             title: isManagedInstall
-                ? "Version \(localVersion)" : "Version \(localVersion) (\(Bundle.main.bundleURL.pathExtension == "app" ? "standalone" : "dev build"))",
+                ? "Version \(localVersion)\(Updater.branch == "beta" ? " (beta)" : "")"
+                : "Version \(localVersion) (\(isHomebrew ? "Homebrew" : Bundle.main.bundleURL.pathExtension == "app" ? "standalone" : "dev build"))",
             action: nil, keyEquivalent: "")
         versionLabel.isEnabled = false
         menu.addItem(versionLabel)
@@ -2634,6 +2913,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         menu.addItem(item("Report a Problem", #selector(reportProblem)))
         if isManagedInstall {
             menu.addItem(item("Auto-Update", #selector(toggleAutoUpdate), on: autoUpdateEnabled))
+            menu.addItem(item("Beta Updates", #selector(toggleBeta), on: Updater.branch == "beta"))
         }
         menu.addItem(.separator())
         menu.addItem(item("Quit Rick", #selector(quit)))

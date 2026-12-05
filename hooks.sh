@@ -10,6 +10,11 @@
 set -eu
 
 SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
+# A Homebrew install lives in a versioned Cellar folder that the next upgrade
+# deletes. Point the hooks at the stable opt/ link instead.
+case "$SELF_DIR" in
+    */Cellar/rick/*/libexec) SELF_DIR="${SELF_DIR%%/Cellar/*}/opt/rick/libexec" ;;
+esac
 MARKERS="${RUBIN_HOOKS_MARKER_DIR:-$SELF_DIR}"
 PROVIDER="claude"
 if [ "${1:-}" = "--codex" ]; then PROVIDER="codex"; shift; fi
@@ -43,11 +48,19 @@ MAPPING = {
     "Notification":     "glasses",
     "Stop":             "nod",
     "SessionEnd":       "idle",
+    # 2.0: the instant a permission dialog appears (the permission_prompt
+    # Notification only comes ~6 seconds later), and subagents coming and
+    # going, so his helpers can show up beside him.
+    "PermissionRequest": "glasses",
+    "SubagentStart":    "idle",
+    "SubagentStop":     "idle",
 }
 
 if provider == "codex":
     MAPPING.pop("Notification")
     MAPPING.pop("PostToolUseFailure")
+    MAPPING.pop("SubagentStart")
+    MAPPING.pop("SubagentStop")
     MAPPING["PermissionRequest"] = "glasses"
     MAPPING["Interrupt"] = "idle"
 
