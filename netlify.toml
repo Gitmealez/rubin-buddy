@@ -5,7 +5,12 @@
   command = "node build-site.js"
   # Deploy only when the site itself changed — every app release otherwise
   # produced two identical deploys (the push and CI's bump commit).
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- site/ netlify.toml frames/ build-site.js install.sh windows/install.ps1"
+  #
+  # Build whenever there's nothing real to compare against: without a build
+  # cache, Netlify sets CACHED_COMMIT_REF to COMMIT_REF itself, the diff is
+  # always empty, every build cancels, and the cache never comes back. That
+  # held the site at 1.0.17 from September to December 2026.
+  ignore = '[ -n "$CACHED_COMMIT_REF" ] && [ "$CACHED_COMMIT_REF" != "$COMMIT_REF" ] && git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- site/ netlify.toml frames/ build-site.js install.sh windows/install.ps1'
 
 [[headers]]
   for = "/*"
