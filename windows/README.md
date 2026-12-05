@@ -9,6 +9,14 @@ rights.
 irm https://rick-buddy.netlify.app/install.ps1 | iex
 ```
 
+The same installer straight from GitHub, if the website is ever behind:
+
+```powershell
+irm https://raw.githubusercontent.com/Gitmealez/rubin-buddy/main/windows/install.ps1 | iex
+```
+
+The in-app updater falls back to that address on its own.
+
 Everything lands in `%LOCALAPPDATA%\Rick`. Remove him from **Settings > Apps >
 Rick**, from his menu (**Uninstall Rick...**), or with:
 
