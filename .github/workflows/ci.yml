@@ -72,25 +72,45 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Exactly what install.ps1 runs on a user's PC: the C# compiler that
+      # ships with .NET Framework 4, which every Windows 10 and 11 has.
       - name: Compile Rick for Windows with the built-in C# compiler
         shell: pwsh
         run: |
-          if (-not (Test-Path windows/src)) { Write-Host "No Windows sources on this branch."; exit 0 }
-          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-          $fw = Split-Path $csc
-          $sources = Get-ChildItem windows/src -Filter *.cs | ForEach-Object FullName
-          & $csc /nologo /target:winexe /optimize /out:rick.exe `
-            "/r:$fw\System.Web.Extensions.dll" "/r:$fw\System.Drawing.dll" "/r:$fw\System.Windows.Forms.dll" `
-            $sources
+          New-Item -ItemType Directory -Force windows/build | Out-Null
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+          & $csc /nologo /target:winexe /optimize+ /warn:4 `
+            /codepage:65001 /out:windows/build/rick.exe /reference:System.Web.Extensions.dll `
+            /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Core.dll `
+            (Get-ChildItem windows/src -Filter *.cs | ForEach-Object FullName)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & ./rick.exe --version | Out-Host
 
       - name: PowerShell syntax check
         shell: pwsh
         run: |
-          foreach ($f in Get-ChildItem windows -Filter *.ps1 -ErrorAction SilentlyContinue) {
+          foreach ($f in Get-ChildItem windows -Recurse -Filter *.ps1) {
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors) | Out-Null
             if ($errors) { $errors | Out-Host; exit 1 }
             Write-Host "ok $($f.Name)"
           }
+
+      - name: Hook records, hook wiring, and shell forms
+        shell: pwsh
+        run: |
+          node windows/tests/check-hook-records.js windows/build/rick.exe "$env:RUNNER_TEMP/t1"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node windows/tests/check-hook-wiring.js windows/build/rick.exe "$env:RUNNER_TEMP/t2"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node windows/tests/check-shell-forms.js windows/build/rick.exe "$env:RUNNER_TEMP/t3"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Installer, run the irm | iex way and as a file
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File windows/tests/check-install.ps1 -Source (Get-Location).Path -Work "$env:RUNNER_TEMP/t4"
+          exit $LASTEXITCODE
