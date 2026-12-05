@@ -9,7 +9,47 @@ thing, and the things he says are written for the character, not quoted from him
 
 ![Every frame of every animation](preview.png)
 
-## New: a little more alive
+## Rick 2.0
+
+The biggest step since he first sat down. Same quiet character; a lot more
+aware of the work going on around him, and now on Windows too.
+
+**Little helpers.** When Claude Code runs subagents, a little apprentice in a
+Claude-orange cap appears beside him for each one, bobbing along on his ground
+line, and leaves when it's done. Four at most, then a small "+3".
+
+**A knock on the glass.** The moment an agent asks for permission, he pushes
+his shades up, knocks on the screen, and says which project is asking:
+"Claude's asking you something in acme-web." Click him and he takes you
+straight to the app that session runs in (Terminal, iTerm, VS Code, the
+Claude app...). One knock per request; a long wait doesn't turn into nagging.
+
+**Every session at a glance.** The companion panel is rebuilt: his pose for the
+moment, a row per session with a status dot, how long it's been that way, its
+helpers, a **Take me there** button, and a thin timeline of the last hour,
+orange for working, red for needs-you, green for ready. His last thought sits on
+a paper card you can keep or copy as a picture, and Sit with Me, Breathe and
+Quiet are three tiles.
+
+**Rick on Windows.** Windows 10 and 11, one line in PowerShell. Like the Mac, he
+builds on your PC from source, with the C# compiler that ships with Windows, so
+there's no unsigned download to wave past. Tray icon, the same lines, and he
+follows Claude Code. See [windows/README.md](windows/README.md).
+
+**Easier to start, easier to keep.** A short welcome on first run (or "What's
+New" for everyone updating) with the switches that matter in one place: what he
+follows, standing on your window, headphones, start at login. **Beta Updates**
+in Settings gets new things a little early. And there's Homebrew:
+`brew install gitmealez/rick/rick`.
+
+**Under the hood.** The app is now `Sources/`, one file per part instead of one
+3,900-line file. Every branch and pull request compiles on a Mac runner and
+renders the panels and frames to PNG, so a change can be reviewed from any
+machine before it reaches anyone.
+
+Everything from 1.x is still here, below.
+
+## A little more alive
 
 **He goes for a walk.** Now and then, in the quiet, he turns side-on and
 strolls a little way along the edge he's standing on, looks around, and walks
@@ -137,6 +177,10 @@ Undo with `~/.rubin-buddy/hooks.sh --codex --remove`. Uninstall removes both
 Claude and Codex connections. The adapter stores only a hashed session ID,
 provider, project directory’s final name, state, event name, timestamp, and
 when a command last failed or recovered (times and a count, for his reactions).
+Since 2.0 it also keeps which subagents are running (as short hashes of their
+IDs, never their names or what they do), the times the phase changed (for the
+timeline), and the bundle ID of the app the session runs in (for Take me there,
+from `__CFBundleIdentifier` or `TERM_PROGRAM`).
 It does not retain hook prompts, tool inputs, code, or transcript paths.
 
 Sources: [Codex hooks](https://learn.chatgpt.com/docs/hooks) ·
@@ -162,8 +206,13 @@ python3 tests/check_models.py
 node build.js
 node build-site.js
 node --check site/preview.js
-swiftc -O Buddy.swift -o /tmp/rick-compile-check
+swiftc -O -wmo Sources/*.swift -o /tmp/rick-compile-check
+RUBIN_RENDER=/tmp/rick-render /tmp/rick-compile-check "$PWD/frames"   # panels and frames as PNG
 ```
+
+CI runs all of this on every branch and pull request (`.github/workflows/ci.yml`),
+plus a Windows job that compiles `windows/src` with the built-in C# compiler. The
+render step's PNGs are uploaded as the `rick-render` artifact.
 
 ## Install
 
@@ -174,6 +223,22 @@ curl -fsSL https://rick-buddy.netlify.app/install.sh | sh
 ```
 
 He appears bottom-right, adds a menu bar icon, and starts at login from then on.
+
+Or with Homebrew (Homebrew keeps him updated; `brew services` starts him at login):
+
+```bash
+brew install gitmealez/rick/rick
+brew services start rick
+```
+
+One line, Windows 10 or 11, in PowerShell:
+
+```powershell
+irm https://rick-buddy.netlify.app/install.ps1 | iex
+```
+
+Early updates: `RUBIN_BRANCH=beta` on the Mac install line, or **Beta Updates**
+in his menu.
 
 **Requirements:** macOS and the Xcode Command Line Tools. If you don't have them:
 
@@ -199,7 +264,7 @@ The installer asks — say yes. Already installed? Click the menu bar head →
 ~/.rubin-buddy/hooks.sh
 ```
 
-That merges eight hooks into `~/.claude/settings.json`, keeping whatever's already
+That merges eleven hooks into `~/.claude/settings.json`, keeping whatever's already
 in there. Declining at install is remembered, so updates never nag. Open a new
 Claude Code session and he'll start reacting:
 
@@ -209,6 +274,8 @@ Claude Code session and he'll start reacting:
 | A tool starts | One hand works down the beard — he's in the material |
 | Claude needs you | Pushes his shades up onto his crown and holds your eye |
 | Claude finishes | One slow nod, then back to breathing |
+| Claude asks permission | A knock on the glass, and which project; click him to go there |
+| A subagent starts | A little helper appears beside him, until it stops |
 
 Undo it any time with `~/.rubin-buddy/hooks.sh --remove`.
 
@@ -380,7 +447,7 @@ Only needed if you want to change the sprite or the code. Node is required here
 ```bash
 git clone https://github.com/Gitmealez/rubin-buddy.git
 cd rubin-buddy
-node build.js && swiftc -O Buddy.swift -o buddy
+node build.js && swiftc -O -wmo Sources/*.swift -o buddy
 ./buddy
 ```
 
@@ -407,6 +474,14 @@ hours and reinstall themselves. Two details make it safe:
 So `VERSION` is not something to edit by hand. If you do bump it manually, CI
 will bump it again on top — harmless, just a wasted release.
 
+For a bigger step than a patch, commit a `RELEASE_AS` file holding the version
+(`2.0.0`). The release job uses it once and deletes it in the release commit, so
+`VERSION` still only ever changes there: installed copies update the moment it
+does, and they must find the regenerated frames in the same commit.
+
+Work on a branch: CI checks it on a Mac and on Windows, and merging to `main`
+is the release.
+
 Regenerate the website’s preview artwork and stable installer with `node build-site.js`.
 
 The landing page at [rick-buddy.netlify.app](https://rick-buddy.netlify.app) is
@@ -432,7 +507,14 @@ RUBIN_DEBUG=1 RUBIN_UPDATE_DELAY=5 ./buddy    # log animation + update decisions
 | `sprite.js` | The design. Pixel rows as strings, palette, poses, animations. |
 | `build.js` | Writes `frames/*.png`, `frames/manifest.json`, the menu bar icon, and `preview.png`. |
 | `png.js` | Zero-dependency PNG encoder. |
-| `Buddy.swift` | The app: window, state watching, speech bubble, menu bar, updater. |
+| `Sources/Buddy.swift` | The controller: window, state watching, poses, menus, speech. |
+| `Sources/CompanionPanel.swift` · `Welcome.swift` · `Controls.swift` | The 2.0 panels and their hand-drawn controls. |
+| `Sources/Helpers.swift` | The little helpers beside him, one per running subagent. |
+| `Sources/AgentSession.swift` | Session records: priority, staleness, timelines. Foundation only, so the model check compiles it alone. |
+| `Sources/Bubble.swift` · `Music.swift` · `Perch.swift` · `Sprites.swift` · `Updater.swift` · `LoginItem.swift` · `App.swift` | The rest of him, one part each. |
+| `Sources/Render.swift` | `RUBIN_RENDER`: panels, frames and a scene to PNG, for review and CI. |
+| `Sources/main.swift` | Entry point: arguments, environment knobs, launch. |
+| `windows/` | Rick for Windows: C# sources, `install.ps1`, `uninstall.ps1`. |
 | `install.sh` | The one-liner. Also the updater — it's idempotent. |
 | `update.sh` · `hooks.sh` | Thin wrappers around the above. |
 | `state.sh` | Legacy script commands and session event entrypoint. |

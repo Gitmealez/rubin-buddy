@@ -1,7 +1,7 @@
 import Foundation
 
-// Keep this file to Foundation: tests/check_models.py compiles everything from
-// `struct AgentSession:` down on its own and exercises it.
+// Keep this file to Foundation: tests/check_models.py compiles the session
+// model below on its own and exercises it.
 
 struct AgentSession: Codable {
     let id: String
