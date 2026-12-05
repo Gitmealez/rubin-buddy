@@ -36,6 +36,55 @@ function Install-Rick {
     function Say([string]$Text) { Write-Host "  $Text" }
     function Fail([string]$Text) { throw [InvalidOperationException]::new("RICK:$Text") }
 
+    # A signed rick.exe for this version, when there is one: Smart App Control
+    # and signed-only app policies refuse anything unsigned, a program built on
+    # this PC included. Used only when its SHA-256 matches the release's, and
+    # Windows says the signature is valid and from exactly the publisher named
+    # in windows/signing.json. Returns the signer's name, or $null to build
+    # from source instead. RUBIN_RELEASE_BASE (a URL or folder) is for tests;
+    # RUBIN_PREBUILT=0 always builds from source.
+    function Get-SignedBuild([string]$Version, [string]$Branch, [string]$Source, [string]$OutFile) {
+        if ($env:RUBIN_PREBUILT -eq '0') { return $null }
+        $config = Join-Path $Source 'windows\signing.json'
+        if (-not (Test-Path $config)) { return $null }
+        try { $expected = [string]((Get-Content -Raw -Path $config) | ConvertFrom-Json).subject } catch { return $null }
+        if (-not $expected) { return $null }
+        $base = $env:RUBIN_RELEASE_BASE
+        if (-not $base) {
+            if ($Branch -ne 'main') { return $null }  # beta builds come from source
+            $base = "https://github.com/$Repo/releases/download/v$Version"
+        }
+        $shaFile = $OutFile + '.sha256'
+        try {
+            try {
+                if ($base -match '^https://') {
+                    Invoke-WebRequest -UseBasicParsing -Uri "$base/rick.exe" -OutFile $OutFile
+                    Invoke-WebRequest -UseBasicParsing -Uri "$base/rick.exe.sha256" -OutFile $shaFile
+                } else {
+                    Copy-Item -Path (Join-Path $base 'rick.exe') -Destination $OutFile
+                    Copy-Item -Path (Join-Path $base 'rick.exe.sha256') -Destination $shaFile
+                }
+            } catch {
+                Remove-Item -Force -Path $OutFile -ErrorAction SilentlyContinue
+                return $null  # no signed build for this version (yet): quietly build
+            }
+            $want = ((Get-Content -Raw -Path $shaFile).Trim() -split '\s+')[0].ToLowerInvariant()
+            $have = (Get-FileHash -Algorithm SHA256 -Path $OutFile).Hash.ToLowerInvariant()
+            if ($want -ne $have) { throw 'its checksum does not match' }
+            $signature = Get-AuthenticodeSignature -FilePath $OutFile
+            if ($signature.Status -ne 'Valid') { throw "its signature is $($signature.Status)" }
+            $subject = $signature.SignerCertificate.Subject
+            if ($subject -ne $expected) { throw "it is signed by $subject" }
+            return $signature.SignerCertificate.GetNameInfo('SimpleName', $false)
+        } catch {
+            Remove-Item -Force -Path $OutFile -ErrorAction SilentlyContinue
+            Say "Skipped the downloaded build ($($_.Exception.Message)). Building from source."
+            return $null
+        } finally {
+            Remove-Item -Force -Path $shaFile -ErrorAction SilentlyContinue
+        }
+    }
+
     # Runs rick.exe and waits for it, capturing what it prints. (A GUI
     # program run straight from PowerShell isn't always waited for.)
     function Invoke-Rick([string]$Arguments) {
@@ -145,15 +194,20 @@ function Install-Rick {
         $version = (Get-Content (Join-Path $src 'VERSION') -Raw).Trim()
 
         # --- build -----------------------------------------------------------
-        Say "Building $version (this takes a few seconds)..."
         $built = Join-Path $temp 'rick.exe'
-        $sources = Join-Path $src 'windows\src\*.cs'
-        $log = & $csc /nologo /target:winexe /optimize+ /codepage:65001 "/out:$built" `
-            /reference:System.Web.Extensions.dll /reference:System.Drawing.dll `
-            /reference:System.Windows.Forms.dll /reference:System.Core.dll $sources
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $built)) {
-            $log | ForEach-Object { Write-Host "    $_" }
-            Fail 'Build failed.'
+        $signer = Get-SignedBuild -Version $version -Branch $branch -Source $src -OutFile $built
+        if ($signer) {
+            Say "Using the signed build of $version (signed by $signer)."
+        } else {
+            Say "Building $version (this takes a few seconds)..."
+            $sources = Join-Path $src 'windows\src\*.cs'
+            $log = & $csc /nologo /target:winexe /optimize+ /codepage:65001 "/out:$built" `
+                /reference:System.Web.Extensions.dll /reference:System.Drawing.dll `
+                /reference:System.Windows.Forms.dll /reference:System.Core.dll $sources
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path $built)) {
+                $log | ForEach-Object { Write-Host "    $_" }
+                Fail 'Build failed.'
+            }
         }
 
         # --- install ---------------------------------------------------------
