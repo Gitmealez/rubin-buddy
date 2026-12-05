@@ -1,0 +1,96 @@
+name: CI
+
+# Every branch and pull request gets the same checks a release does, before
+# anything reaches main (where a push IS a release: every installed Rick
+# rebuilds himself from it). Nothing here commits or deploys.
+#
+# The Mac job also renders the companion panel, the welcome card and a sheet of
+# frames to PNG and uploads them, so a change to how he looks can be reviewed
+# from any machine, without a Mac or Screen Recording permission.
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Toolchain
+        run: swiftc --version && sw_vers
+
+      - name: Compile (as install.sh does)
+        run: swiftc -O -wmo Sources/*.swift -o /tmp/buddy-ci
+
+      - name: Shell syntax check
+        run: for f in install.sh update.sh hooks.sh state.sh uninstall.sh build-mac.sh; do sh -n "$f"; done
+
+      - name: Session and hook regression checks
+        run: |
+          python3 tests/check_sessions.py
+          python3 tests/check_models.py
+
+      # Byte-for-byte comparison would fail on zlib differences between Node
+      # versions; the release job regenerates frames/ anyway. This proves
+      # sprite.js still builds and that the app loads what it builds.
+      - name: Frames build from sprite.js
+        run: node build.js
+
+      - name: Website build
+        run: |
+          node build-site.js
+          node --check site/preview.js
+
+      - name: Render panels and frames to PNG
+        run: |
+          mkdir -p /tmp/render
+          RUBIN_RENDER=/tmp/render RUBIN_PREFS_SUITE=ci.rick.render \
+            RUBIN_STATE=/tmp/render-state/state /tmp/buddy-ci "$PWD/frames"
+          ls -la /tmp/render
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rick-render
+          path: /tmp/render
+          if-no-files-found: warn
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile Rick for Windows with the built-in C# compiler
+        shell: pwsh
+        run: |
+          if (-not (Test-Path windows/src)) { Write-Host "No Windows sources on this branch."; exit 0 }
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          $fw = Split-Path $csc
+          $sources = Get-ChildItem windows/src -Filter *.cs | ForEach-Object FullName
+          & $csc /nologo /target:winexe /optimize /out:rick.exe `
+            "/r:$fw\System.Web.Extensions.dll" "/r:$fw\System.Drawing.dll" "/r:$fw\System.Windows.Forms.dll" `
+            $sources
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./rick.exe --version | Out-Host
+
+      - name: PowerShell syntax check
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem windows -Filter *.ps1 -ErrorAction SilentlyContinue) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $errors | Out-Host; exit 1 }
+            Write-Host "ok $($f.Name)"
+          }

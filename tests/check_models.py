@@ -5,8 +5,8 @@ import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
-source = (root / 'Buddy.swift').read_text()
-model = source[source.index('struct AgentSession:'):source.index('final class CompanionPanel:')]
+source = (root / 'Sources' / 'AgentSession.swift').read_text()
+model = source[source.index('struct AgentSession:'):]
 checks = r'''
 let now = 10000.0
 func session(_ id: String, _ phase: String, _ updated: Double, _ provider: String = "claude") -> AgentSession {
