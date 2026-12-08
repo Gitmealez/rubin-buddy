@@ -10,6 +10,10 @@
 # Signing: a free Apple ID works (Apple expires those installs after 7 days;
 # ios/install.sh reinstalls). Your team ID and the bundle ID prefix go in
 # ios/local.env, which is gitignored — see ios/README.md.
+#
+# The app and its widgets share one keychain group, for the Another count
+# (Shared/SharedSkip.swift). Free Apple IDs can't have an App Group, but their
+# profiles allow any keychain group under the team.
 
 name: Rick
 options:
@@ -45,10 +49,15 @@ targets:
         buildPhase: resources
       - path: my-quotes.txt
         buildPhase: resources
+    entitlements:
+      path: Rick/Rick.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)$(RICK_BUNDLE_PREFIX).rick.shared]
     info:
       path: Rick/Info.plist
       properties:
         CFBundleDisplayName: Rick
+        RickKeychainGroup: $(AppIdentifierPrefix)$(RICK_BUNDLE_PREFIX).rick.shared
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
@@ -80,10 +89,15 @@ targets:
         buildPhase: resources
       - path: my-quotes.txt
         buildPhase: resources
+    entitlements:
+      path: RickWidgets/RickWidgets.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)$(RICK_BUNDLE_PREFIX).rick.shared]
     info:
       path: RickWidgets/Info.plist
       properties:
         CFBundleDisplayName: Rick
+        RickKeychainGroup: $(AppIdentifierPrefix)$(RICK_BUNDLE_PREFIX).rick.shared
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:

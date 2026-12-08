@@ -28,6 +28,7 @@ final class RickModel: ObservableObject {
     @Published private(set) var kept: [String]
     @Published var nodding = false
 
+    /// Another taps, shared with the widgets so both show the same line.
     private var skip: Int
     private let defaults = UserDefaults.standard
     /// When the line on screen was chosen, so coming back to the app only
@@ -35,9 +36,10 @@ final class RickModel: ObservableObject {
     private var shownAt = Date()
 
     init() {
-        skip = defaults.integer(forKey: "appSkip")
+        let skip = SharedSkip.value
+        self.skip = skip
         kept = defaults.stringArray(forKey: "kept") ?? []
-        thought = RickArt.deck.thought(at: Date(), skip: defaults.integer(forKey: "appSkip"))
+        thought = RickArt.deck.thought(at: Date(), skip: skip)
     }
 
     var outfit: String? { Schedule.outfit(on: Date()) }
@@ -45,18 +47,21 @@ final class RickModel: ObservableObject {
     var isKept: Bool { kept.contains(thought.text) }
 
     func another() {
-        skip += 1
-        defaults.set(skip, forKey: "appSkip")
+        skip = SharedSkip.advance()
         thought = RickArt.deck.thought(at: Date(), skip: skip)
         shownAt = Date()
+        WidgetCenter.shared.reloadAllTimelines()
         nod()
     }
 
-    /// Coming back to the app: a new hour brings a new line. Within the hour,
-    /// keep what's showing — above all the line the widget just opened it on
-    /// (the link arrives before the app turns active, and used to be replaced).
+    /// Coming back to the app: a new hour, or an Another tapped on the
+    /// widget meanwhile, brings the line the widget shows. Otherwise keep
+    /// what's showing — above all the line the widget just opened it on (the
+    /// link arrives before the app turns active, and used to be replaced).
     func refresh() {
-        guard !Calendar.current.isDate(shownAt, equalTo: Date(), toGranularity: .hour) else { return }
+        let latest = SharedSkip.value
+        guard latest != skip || !Calendar.current.isDate(shownAt, equalTo: Date(), toGranularity: .hour) else { return }
+        skip = latest
         thought = RickArt.deck.thought(at: Date(), skip: skip)
         shownAt = Date()
     }
@@ -78,6 +83,7 @@ final class RickModel: ObservableObject {
                 .queryItems?.first(where: { $0.name == "text" })?.value
         else { return }
         thought = RickArt.thought(for: text)
+        skip = SharedSkip.value
         shownAt = Date()
         nod()
     }

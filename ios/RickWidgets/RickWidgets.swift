@@ -4,15 +4,13 @@
 // and a still of him, worked out a day ahead — a new line every hour (his own,
 // or a quote with who said it), a new pose every quarter hour, the seasonal
 // hat by date. "Another thought" moves the whole day along by one line.
-// Everything it needs is bundled in this extension, so it shares nothing with
-// the app (free Apple IDs may not get a shared container); tapping it opens
-// the app on the same line.
+// Everything it needs is bundled in this extension; the one thing it shares
+// with the app is the Another count (Shared/SharedSkip.swift), so both show
+// the same line. Tapping it opens the app on that line.
 
 import AppIntents
 import SwiftUI
 import WidgetKit
-
-private let skipKey = "rickSkip"
 
 struct RickEntry: TimelineEntry {
     let date: Date
@@ -27,14 +25,12 @@ struct RickProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<RickEntry>) -> Void) {
-        let skip = UserDefaults.standard.integer(forKey: skipKey)
-        let moments = Moment.day(from: Date(), hours: 24, skip: skip, deck: RickArt.deck)
+        let moments = Moment.day(from: Date(), hours: 24, skip: SharedSkip.value, deck: RickArt.deck)
         completion(Timeline(entries: moments.map { RickEntry(date: $0.date, moment: $0) }, policy: .atEnd))
     }
 
     private func entry(at date: Date) -> RickEntry {
-        let skip = UserDefaults.standard.integer(forKey: skipKey)
-        return RickEntry(date: date, moment: Moment.day(from: date, hours: 0, skip: skip, deck: RickArt.deck)[0])
+        RickEntry(date: date, moment: Moment.day(from: date, hours: 0, skip: SharedSkip.value, deck: RickArt.deck)[0])
     }
 }
 
@@ -44,8 +40,7 @@ struct AnotherThought: AppIntent {
     static var description = IntentDescription("Rick says something else.")
 
     func perform() async throws -> some IntentResult {
-        let defaults = UserDefaults.standard
-        defaults.set(defaults.integer(forKey: skipKey) + 1, forKey: skipKey)
+        _ = SharedSkip.advance()
         return .result()
     }
 }

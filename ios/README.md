@@ -128,11 +128,15 @@ Three things learned the hard way:
 | `quotes.txt` | Attributed public-domain quotes: `the words \| who \| where \| link`. |
 | `my-quotes.example.txt` | The start of your own `my-quotes.txt` (gitignored). |
 | `RickWidgets/RickWidgets.swift` | The widgets, their day of snapshots, and the Another button. |
+| `Shared/SharedSkip.swift` | The Another count the app and the widgets share, in the keychain. |
 | `install.sh` | Build, sign, install, and renew. |
 | `check-core.sh` | Checks `RickCore.swift` against the real `lines.txt`, frames and `quotes.txt` with a plain `swiftc`. |
 | `make-icon.swift` | Draws the app icon from his idle frame. |
 
-The widget shares nothing with the app — no App Group, which a free Apple ID
-may not offer — so its Another taps and the app's are counted separately. The
-deck is seeded by the week, so both deal the same lines in the same order: no
-repeats within a week, a new shuffle the next.
+The app and the widgets show the same line: Another in either moves both.
+They share one thing, the Another count, in a keychain item
+(`Shared/SharedSkip.swift`). A free Apple ID can't have an App Group — Xcode
+switches the capability on but attaches no group to the profile — while its
+profiles allow any keychain group under your team. The deck is seeded by the
+week, so both deal the same lines in the same order: no repeats within a week,
+a new shuffle the next.
