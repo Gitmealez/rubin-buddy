@@ -214,6 +214,15 @@ CI runs all of this on every branch and pull request (`.github/workflows/ci.yml`
 plus a Windows job that compiles `windows/src` with the built-in C# compiler. The
 render step's PNGs are uploaded as the `rick-render` artifact.
 
+## Rick for iPhone
+
+A widget for the home screen and the Lock Screen: one of his lines, a new one
+every hour, and a still of him doing what the hour has him doing — tea in the
+morning, asleep with Z's at night, the seasonal hat by date — with an
+**Another** button right on it. The app has him animated. Same art, same lines.
+Not on the App Store; you build it onto your own phone with Xcode, and a free
+Apple ID works. See [ios/README.md](ios/README.md).
+
 ## Install
 
 One line, macOS:

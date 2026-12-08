@@ -1,0 +1,83 @@
+# Rick for iPhone. The Xcode project is generated from this file:
+#
+#   cd ios && xcodegen
+#
+# Rick.xcodeproj is not committed. The art and the words are the Mac app's own:
+# ../frames and ../lines.txt are copied into both the app and its widgets.
+#
+# Signing: a free Apple ID works (Apple expires those installs after 7 days;
+# ios/install.sh reinstalls). Your team ID and the bundle ID prefix go in
+# ios/local.env, which is gitignored — see ios/README.md.
+
+name: Rick
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Overridden from ios/local.env by install.sh. Bundle IDs must be unique
+    # per Apple account, so pick your own prefix.
+    RICK_BUNDLE_PREFIX: com.example
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+
+targets:
+  Rick:
+    type: application
+    platform: iOS
+    sources:
+      - path: Rick
+      - path: Shared
+      - path: ../frames
+        type: folder
+        buildPhase: resources
+      - path: ../lines.txt
+        buildPhase: resources
+    info:
+      path: Rick/Info.plist
+      properties:
+        CFBundleDisplayName: Rick
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: Paper
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
+        CFBundleURLTypes:
+          - CFBundleURLName: rick
+            CFBundleURLSchemes: [rick]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(RICK_BUNDLE_PREFIX).rick
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: RickWidgets
+
+  RickWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: RickWidgets
+      - path: Shared
+      - path: ../frames
+        type: folder
+        buildPhase: resources
+      - path: ../lines.txt
+        buildPhase: resources
+    info:
+      path: RickWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Rick
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(RICK_BUNDLE_PREFIX).rick.widgets
