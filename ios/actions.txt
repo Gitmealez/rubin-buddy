@@ -1,0 +1,37 @@
+# Those of Rick's lines you can go and do today. When one is on the widget,
+# it gets a Did it button, and doing it puts one more thing in his room.
+# One per line, word for word as in ../lines.txt (ios/check-core.sh checks).
+
+# Making
+Remove one more thing.
+Delete something.
+Take one thing out. Listen again.
+Finish the ugly draft.
+The first mark is hardest. Make it badly.
+Start in the middle.
+Turn the judgment off for an hour.
+Do the next honest hour.
+Do it wrong on purpose once.
+Change one tool.
+Try it with the wrong instrument.
+Keep a scrap file.
+Ask the stupid question.
+Call it. Next.
+It'll never feel finished. Ship it.
+
+# Living
+Go for a walk. It'll keep.
+Ten minutes of sky.
+Lunch away from the desk counts double.
+Weather exists. Go check.
+Go outside. Notice one thing.
+Take a walk. Leave the phone.
+Look at something farther than a screen.
+Eat something good. Slowly.
+Call someone you like.
+Stretch. You're a body too.
+Put the phone in another room.
+Change where you sit.
+Change the room.
+Look again, slower.
+Listen to the room for a second.

@@ -1,6 +1,7 @@
 // Rick for iPhone: the app. He stands on the page doing what the hour has him
 // doing — animated, unlike the widget — with his current line above him.
-// Another thought, keep it, share it as a picture.
+// Another thought, keep it, share it as a picture. Below him, the day's one
+// thing; at the top, a studio hour, his room, and the thoughts you kept.
 
 import SwiftUI
 import WidgetKit
@@ -27,6 +28,12 @@ final class RickModel: ObservableObject {
     @Published private(set) var thought: Thought
     @Published private(set) var kept: [String]
     @Published var nodding = false
+    /// Your day as the widgets see it, and everything you've made, filed here.
+    @Published private(set) var life: Life
+    @Published private(set) var made: [Made]
+    @Published var sheet: RickSheet?
+    /// A widget link asked to name the day's one thing.
+    @Published var askingToday = false
 
     /// Another taps, shared with the widgets so both show the same line.
     private var skip: Int
@@ -40,6 +47,9 @@ final class RickModel: ObservableObject {
         self.skip = skip
         kept = defaults.stringArray(forKey: "kept") ?? []
         thought = RickArt.deck.thought(at: Date(), skip: skip)
+        life = SharedLife.current
+        made = MadeArchive.load()
+        syncLife()
     }
 
     var outfit: String? { Schedule.outfit(on: Date()) }
@@ -66,6 +76,94 @@ final class RickModel: ObservableObject {
         shownAt = Date()
     }
 
+    // MARK: The day
+
+    var todayText: String? {
+        guard let it = life.intention(on: Date()), it.outcome == nil else { return nil }
+        return it.text
+    }
+
+    /// Files what the widgets added into the app's own list, keeps the shared
+    /// count in step with it, and brings up the studio question if it's waiting.
+    func syncLife() {
+        guard let shared = SharedLife.load() else {
+            life = SharedLife.current
+            return
+        }
+        let known = Set(made.map(\.id))
+        let waiting = shared.inbox.filter { !known.contains($0.id) }
+        if !waiting.isEmpty {
+            made = (made + waiting).sorted { $0.date < $1.date }
+            MadeArchive.save(made)
+        }
+        if !shared.inbox.isEmpty || shared.archived != made.count {
+            let filed = Set(shared.inbox.map(\.id))
+            let total = made.count
+            life = SharedLife.update { day in
+                day.filed(filed, total: total)
+                return true
+            } ?? shared
+            WidgetCenter.shared.reloadAllTimelines()
+        } else {
+            life = shared
+        }
+        if case .over = life.studio(at: Date()), sheet == nil { sheet = .studio }
+    }
+
+    private func change(_ edit: (inout Life) -> Bool) {
+        if SharedLife.update(edit) != nil {
+            syncLife()
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
+    func setToday(_ text: String) { change { $0.setToday(text, at: Date()) } }
+
+    func didToday() {
+        change { $0.didToday(at: Date()) }
+        celebrate()
+    }
+
+    func restToday() { change { $0.restToday(at: Date()) } }
+
+    func didLine() {
+        change { [text = thought.text] in $0.didLine(text, at: Date()) }
+        celebrate()
+    }
+
+    var canMarkLine: Bool { RickArt.actions.contains(thought.text) && !life.didLine(thought.text, on: Date()) }
+
+    func startStudio(minutes: Int) {
+        Task {
+            await StudioHour.askToRemind()
+            await StudioHour.start(minutes: minutes)
+            syncLife()
+        }
+    }
+
+    func finishStudio(note: String) {
+        let made = !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        Task {
+            await StudioHour.finish(note: note)
+            syncLife()
+            if made { celebrate() }
+        }
+    }
+
+    /// Taking something back out of the room.
+    func removeMade(_ item: Made) {
+        made.removeAll { $0.id == item.id }
+        MadeArchive.save(made)
+        syncLife()
+    }
+
+    @Published var celebrating = false
+
+    func celebrate() {
+        celebrating = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.celebrating = false }
+    }
+
     func toggleKeep() {
         if isKept { kept.removeAll { $0 == thought.text } } else { kept.insert(thought.text, at: 0) }
         defaults.set(kept, forKey: "kept")
@@ -76,10 +174,18 @@ final class RickModel: ObservableObject {
         defaults.set(kept, forKey: "kept")
     }
 
-    /// rick://thought?text=… — the widget opening the app on its line.
+    /// rick://thought?text=… — the widget opening the app on its line;
+    /// rick://today, rick://studio, rick://room — its other links.
     func open(_ url: URL) {
-        guard url.scheme == "rick",
-            let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+        guard url.scheme == "rick" else { return }
+        syncLife()
+        switch url.host {
+        case "today": sheet = nil; askingToday = true; return
+        case "studio": sheet = .studio; return
+        case "room": sheet = .room; return
+        default: break
+        }
+        guard let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "text" })?.value
         else { return }
         thought = RickArt.thought(for: text)
@@ -94,39 +200,55 @@ final class RickModel: ObservableObject {
     }
 }
 
+enum RickSheet: String, Identifiable {
+    case kept, room, studio
+    var id: String { rawValue }
+}
+
 struct RickScreen: View {
     @EnvironmentObject private var model: RickModel
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var phase
-    @State private var showingKept = false
 
     var body: some View {
         ZStack {
             (scheme == .dark ? RickArt.night : RickArt.paper).ignoresSafeArea()
             VStack(spacing: 24) {
-                HStack {
+                HStack(spacing: 22) {
                     Spacer()
-                    Button { showingKept = true } label: {
-                        Label("Kept", systemImage: "bookmark")
+                    Button { model.sheet = .studio } label: {
+                        Image(systemName: "headphones")
+                    }
+                    .accessibilityLabel("Studio hour")
+                    Button { model.sheet = .room } label: {
+                        Image(systemName: "sofa")
+                    }
+                    .accessibilityLabel("Rick's room")
+                    Button { model.sheet = .kept } label: {
+                        Image(systemName: "bookmark")
                     }
                     .accessibilityLabel("Kept thoughts")
                 }
+                .font(.title3)
                 Spacer()
                 VStack(alignment: .leading, spacing: 10) {
                     ThoughtText(text: model.thought.shown, size: 30)
                     Attribution(thought: model.thought)
+                    lineDone
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 4)
                 .id(model.thought.text)
                 .transition(.opacity)
-                AnimatedRick(pose: model.nodding ? Pose(animation: "nod", frame: 0) : model.pose,
+                AnimatedRick(pose: model.celebrating ? Pose(animation: "fistpump", frame: 0)
+                                 : model.nodding ? Pose(animation: "nod", frame: 0) : model.pose,
                              outfit: model.outfit)
-                    .frame(height: 260)
+                    .frame(height: 230)
                     .onTapGesture { model.another() }
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint("Another thought")
                 Spacer()
+                TodayCard()
                 HStack(spacing: 12) {
                     Button {
                         withAnimation { model.another() }
@@ -152,15 +274,43 @@ struct RickScreen: View {
                 .controlSize(.large)
                 InstallNote()
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
         }
         .tint(scheme == .dark ? RickArt.paper : RickArt.ink)
-        .sheet(isPresented: $showingKept) { KeptList().environmentObject(model) }
+        .sheet(item: $model.sheet) { sheet in
+            switch sheet {
+            case .kept: KeptList().environmentObject(model)
+            case .room: RoomSheet().environmentObject(model)
+            case .studio: StudioSheet().environmentObject(model)
+            }
+        }
         .onChange(of: phase) { _, now in
             if now == .active {
                 model.refresh()
+                model.syncLife()
                 WidgetCenter.shared.reloadAllTimelines()
             }
+        }
+    }
+
+    /// One of his lines that asks you to do something: tick it off once a day.
+    @ViewBuilder private var lineDone: some View {
+        if RickArt.actions.contains(model.thought.text) {
+            Group {
+                if model.canMarkLine {
+                    Button(action: model.didLine) {
+                        Label("Did it", systemImage: "circle")
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                } else {
+                    Label("Did it today", systemImage: "checkmark.circle.fill")
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(RickArt.orange)
+            .padding(.top, 2)
         }
     }
 }
@@ -303,87 +453,4 @@ struct InstallNote: View {
         else { return nil }
         return plist["ExpirationDate"] as? Date
     }()
-}
-
-/// Launch with -widgetGallery: the medium widget at an iPhone Pro Max's size,
-/// through the day and in both looks iOS gives it, for checking the design in
-/// one screenshot. Not reachable from the app's own screens.
-struct WidgetGallery: View {
-    private let hours = [7, 12, 18, 20, 2]
-
-    private func moment(at hour: Int) -> Moment {
-        let date = Calendar.current.date(bySettingHour: hour, minute: 30, second: 0, of: Date()) ?? Date()
-        return Moment.day(from: date, hours: 0, skip: hour, deck: RickArt.deck)[0]
-    }
-
-    /// A thought pinned to an hour, whatever the deck would deal.
-    private func pinned(_ thought: Thought, hour: Int = 12) -> Moment {
-        let date = Calendar.current.date(bySettingHour: hour, minute: 30, second: 0, of: Date()) ?? Date()
-        return Moment(date: date, thought: thought, pose: Schedule.pose(at: date), outfit: Schedule.outfit(on: date))
-    }
-
-    /// The worst case: the longest line under the longest label.
-    private var longest: Moment {
-        let lines = RickArt.deck.all.filter { !$0.isQuote }
-        let text = lines.map(\.text).max { $0.count < $1.count } ?? ""
-        let theme = lines.map(\.theme).max { $0.count < $1.count } ?? ""
-        return pinned(Thought(text: text, theme: theme))
-    }
-
-    /// The shortest line, for the biggest type.
-    private var shortest: Moment {
-        pinned(RickArt.deck.all.filter { !$0.isQuote }.min { $0.text.count < $1.text.count } ?? Thought(text: "", theme: ""))
-    }
-
-    /// The worst case for a quote: the longest words under the longest name.
-    private var quote: Moment? {
-        let quotes = RickArt.deck.all.filter(\.isQuote)
-        guard let words = quotes.max(by: { $0.text.count < $1.text.count }),
-              let who = quotes.compactMap(\.author).max(by: { $0.count < $1.count }) else { return nil }
-        return pinned(Thought(text: words.text, theme: "quotes", author: who), hour: 15)
-    }
-
-    private func card(_ hour: Int, accented: Bool, moment fixed: Moment? = nil,
-                      size: CGSize = CGSize(width: 364, height: 170)) -> some View {
-        let moment = fixed ?? moment(at: hour)
-        return MediumRick(
-            moment: moment, accented: accented,
-            another: Image(systemName: "arrow.clockwise")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(accented ? AnyShapeStyle(.primary) : AnyShapeStyle(RickArt.orange)))
-            .frame(width: size.width, height: size.height)
-            .background {
-                if accented {
-                    ZStack {
-                        LinearGradient(colors: [Color(red: 0.55, green: 0.40, blue: 0.27), Color(red: 0.30, green: 0.22, blue: 0.17)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing)
-                        Rectangle().fill(.ultraThinMaterial)
-                    }
-                } else {
-                    Sky.gradient(at: moment.date)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .environment(\.colorScheme, accented ? .dark : .light)
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                card(12, accented: true, moment: shortest)
-                if let quote {
-                    card(15, accented: true, moment: quote)
-                    card(15, accented: false, moment: quote, size: CGSize(width: 329, height: 155))
-                }
-                card(12, accented: false, moment: longest, size: CGSize(width: 343, height: 161))
-                card(12, accented: true, moment: longest, size: CGSize(width: 329, height: 155))
-                card(12, accented: true)
-                card(2, accented: true)
-                ForEach(hours, id: \.self) { card($0, accented: false) }
-            }
-            .padding(.vertical, 20)
-            .frame(maxWidth: .infinity)
-        }
-        .background(Color(red: 0.35, green: 0.33, blue: 0.36))
-    }
 }

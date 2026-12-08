@@ -24,6 +24,40 @@ outline and Rick keeps his colours.
 The app has him animated at the Mac app's own timings, his line, Another
 thought, Keep (a kept-thoughts list), and Share as a picture.
 
+## Less consuming, more making
+
+The widgets nudge you off the phone, not onto it. Everything below works from
+the widget without opening the app.
+
+- **One thing today.** Name one thing in the app (or tap "What's your one
+  thing today?" on the widget). The widget shows it under his line with a
+  circle to tick it off and headphones to start a studio hour for it. From six
+  in the evening it asks instead: **Did it** or **Not today**. Not today costs
+  nothing; there are no streaks.
+- **He reacts.** Tick it off and he fist-pumps for twenty minutes ("Made, not
+  consumed."); let it go and he nods ("Fine. Tomorrow."). Thirty of his lines
+  ask you to do something ("Go outside. Notice one thing."); those get a
+  **Did it** of their own, once a day each (`actions.txt` lists them, word for
+  word from `lines.txt`).
+- **His room fills up with what you make.** Everything you tick off, and
+  everything you say you made in a studio hour, puts one more thing in his
+  room: a plant, records on the wall, a guitar, books, a lamp, string lights —
+  24 in all. The large widget shows the room; the sofa in the app lists what
+  put each thing there (swipe to take one back out). Nothing ever leaves on its
+  own.
+- **Studio hour.** 25 or 50 minutes, started from the app, the widget's
+  headphones, the **Studio hour** control (Control Center, the Lock Screen, or
+  the Action button on phones that have one). A Live Activity counts down on the
+  Lock Screen and in the Dynamic Island with him grooving in headphones. When
+  it's up he asks "What did you make?" (and a notification does, if you allow
+  it); the answer goes in the room.
+- **Nightstand.** The small widget in StandBy (phone on its side, charging):
+  asleep under the stars at night, his line in big type by day.
+
+All of it lives on the phone. Your day is shared between the app and the
+widgets in the keychain (see below); the full list of what you made is kept in
+the app's own storage.
+
 The art and his words are the Mac app's: `../frames` and `../lines.txt` are
 copied into the app and the widget when they're built, so there's one set of
 each for every Rick. The quotes are the iPhone's own, in `quotes.txt`.
@@ -77,7 +111,7 @@ animate.
 ## Building it yourself
 
 Needs a Mac with Xcode (and its iOS platform), [XcodeGen](https://github.com/yonaskolb/XcodeGen)
-(`brew install xcodegen`), and an iPhone.
+(`brew install xcodegen`), and an iPhone on iOS 18 or later.
 
 1. Sign in to Xcode with your Apple ID: **Settings → Accounts → +**. A free
    Apple ID works (see below).
@@ -93,6 +127,15 @@ Needs a Mac with Xcode (and its iOS platform), [XcodeGen](https://github.com/yon
 6. Long-press the home screen → **Edit → Add Widget → Rick**.
 
 `sh ios/install.sh --simulator` builds for the iOS Simulator without signing.
+The widget buttons, the Live Activity and the control need the keychain group,
+so for those build for the Simulator signed with your team.
+
+Launch arguments for checking the design: `-widgetGallery` shows the medium
+widget at every time of day and the longest lines; add `-day` for the day's
+states (named, did-you-do-it, did it, not today, studio hour, an action line)
+or `-room` for the room at 0, 8 and 24 things and the nightstand.
+`-studioTestMinutes 1` adds a one-minute studio hour, to see the end without
+waiting.
 
 ## A free Apple ID expires the install after 7 days
 
@@ -142,20 +185,33 @@ Three things learned the hard way:
 | `Shared/RickCore.swift` | Which line, which pose, which hat — Foundation only. |
 | `Shared/RickViews.swift` | The sprite (whole points per pixel, so it stays crisp), his line, colours. |
 | `Shared/MediumRick.swift` | The medium widget: the sky by hour, the speech (or thought) bubble, the stars. |
-| `Rick/RickApp.swift` | The app, and a gallery of medium widgets (`-widgetGallery` launch argument) for checking the design without a home screen — the shortest line, the longest, the longest quote, every time of day. |
+| `Shared/RickLife.swift` | Your day — the one thing, what you made, a reaction, a studio hour — and what each moment makes of it. Foundation only. |
+| `Shared/Glance.swift` | What a widget shows at a moment: his line, or what he says about your day; the strip under it. |
+| `Shared/RoomArt.swift` | His room, drawn pixel by pixel, with as many things in it as you've made. |
+| `Shared/Nightstand.swift` | The small widget in StandBy. |
+| `Shared/StudioHour.swift` | Starting and ending a studio hour: the Live Activity and the reminder. |
+| `Shared/RickIntents.swift` | The buttons: Did it, Not today, an action line's Did it, Start a studio hour. |
+| `Rick/RickApp.swift` | The app: his line, the Today card, the top bar. |
+| `Rick/TodayCard.swift`, `StudioSheet.swift`, `RoomSheet.swift` | Naming the one thing; a studio hour; the room and what put things in it. |
+| `Rick/MadeArchive.swift` | Everything you've made, kept in the app's own storage. |
+| `Rick/WidgetGallery.swift` | Widgets laid out side by side (`-widgetGallery`) for checking the design without a home screen. |
+| `actions.txt` | His lines that ask you to do something, and so get a Did it. |
 | `quotes.txt` | Attributed public-domain quotes: `the words \| who \| where \| link`. |
 | `my-quotes.example.txt` | The start of your own `my-quotes.txt` (gitignored). |
 | `add-quotes.py` | Fills in `#@` lines in `my-quotes.txt` from their links, then runs `install.sh`. |
 | `RickWidgets/RickWidgets.swift` | The widgets, their day of snapshots, and the Another button. |
-| `Shared/SharedSkip.swift` | The Another count the app and the widgets share, in the keychain. |
+| `RickWidgets/StudioWidgets.swift` | The studio hour's Live Activity (Lock Screen and Dynamic Island) and its control. |
+| `Shared/SharedStore.swift` | What the app and the widgets share, in the keychain: the Another count and your day. |
 | `install.sh` | Build, sign, install, and renew. |
-| `check-core.sh` | Checks `RickCore.swift` against the real `lines.txt`, frames and `quotes.txt` with a plain `swiftc`. |
+| `check-core.sh` | Checks `RickCore.swift` and `RickLife.swift` against the real `lines.txt`, frames, `quotes.txt` and `actions.txt` with a plain `swiftc`. |
 | `make-icon.swift` | Draws the app icon from his idle frame. |
 
 The app and the widgets show the same line: Another in either moves both.
-They share one thing, the Another count, in a keychain item
-(`Shared/SharedSkip.swift`). A free Apple ID can't have an App Group — Xcode
-switches the capability on but attaches no group to the profile — while its
-profiles allow any keychain group under your team. The deck is seeded by the
+They share two things in keychain items (`Shared/SharedStore.swift`): the
+Another count, and your day (the one thing, a reaction, a studio hour, and what
+the widgets made since the app last looked). A free Apple ID can't have an App
+Group — Xcode switches the capability on but attaches no group to the profile —
+while its profiles allow any keychain group under your team. If the keychain
+can't be read, nothing is written over it. The deck is seeded by the
 week, so both deal the same lines in the same order: no repeats within a week,
 a new shuffle the next.

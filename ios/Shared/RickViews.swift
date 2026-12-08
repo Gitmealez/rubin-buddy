@@ -29,6 +29,12 @@ enum RickArt {
         return Deck(Lines.parse(read("lines")) + Quotes.parse(read("quotes")) + Quotes.parse(read("my-quotes")))
     }()
 
+    /// Those of his lines you can go and do (actions.txt).
+    static let actions: Set<String> = {
+        let url = Bundle.main.url(forResource: "actions", withExtension: "txt")
+        return Actions.parse(url.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+    }()
+
     /// The thought with these words — a quote comes back with who said it.
     static func thought(for text: String) -> Thought {
         deck.all.first { $0.text == text } ?? Thought(text: text, theme: "")

@@ -1,9 +1,10 @@
-// Appended to RickCore.swift by ios/check-core.sh and run with the repo's
-// lines.txt, frames folder and ios/quotes.txt as arguments.
+// Appended to RickCore.swift and RickLife.swift by ios/check-core.sh and run
+// with the repo's lines.txt, frames folder, ios/quotes.txt and ios/actions.txt.
 
 let linesPath = CommandLine.arguments[1]
 let framesPath = CommandLine.arguments[2]
 let quotesPath = CommandLine.arguments[3]
+let actionsPath = CommandLine.arguments[4]
 
 func check(_ ok: Bool, _ what: String) {
     if !ok {
@@ -102,4 +103,67 @@ check(moments[1].thought == moments[0].thought && moments[2].thought != moments[
 check(Moment.day(from: noon, hours: 0, skip: 0, deck: deck, calendar: calendar).count == 1, "just now")
 check(Schedule.pose(at: day("2026-12-08 02:00"), calendar: calendar).animation == "sleep", "asleep at 2am")
 
-print("iPhone core checks passed: \(thoughts.count) lines and \(quotes.count) quotes, a week without repeats, seasons, every pose drawn.")
+// Actions: every line you can mark done is one of his, word for word.
+let actions = Actions.parse(try! String(contentsOfFile: actionsPath, encoding: .utf8))
+let lineTexts = Set(thoughts.map(\.text))
+check(actions.count >= 20, "actions.txt parses (\(actions.count))")
+check(actions.isSubset(of: lineTexts), "every action is one of his lines: \(actions.subtracting(lineTexts).sorted())")
+
+// One thing today: named in the morning, asked about in the evening, quiet at night.
+var life = Life()
+let morning = day("2026-12-08 09:00")
+check(life.phase(at: morning, calendar: calendar) == .prompt, "morning, nothing named: the prompt")
+check(life.phase(at: day("2026-12-08 19:00"), calendar: calendar) == .quiet, "evening, nothing named: quiet")
+check(life.setToday("  Finish the chorus ", at: morning, calendar: calendar), "naming it changes the day")
+check(!life.setToday("Finish the chorus", at: morning, calendar: calendar), "the same words change nothing")
+check(life.phase(at: day("2026-12-08 12:00"), calendar: calendar) == .pending("Finish the chorus"), "named: pending, trimmed")
+check(life.phase(at: day("2026-12-08 18:00"), calendar: calendar) == .ask("Finish the chorus"), "six o'clock: did you?")
+check(life.phase(at: day("2026-12-08 23:30"), calendar: calendar) == .quiet, "night: quiet")
+check(life.phase(at: day("2026-12-09 09:00"), calendar: calendar) == .prompt, "the next morning starts fresh")
+check(life.madeCount == 0, "nothing in the room yet")
+check(life.didToday(at: day("2026-12-08 20:00"), calendar: calendar), "did it")
+check(!life.didToday(at: day("2026-12-08 20:05"), calendar: calendar), "did it twice counts once")
+check(life.madeCount == 1 && life.inbox.first?.kind == .oneThing, "one thing in the room")
+check(life.phase(at: day("2026-12-08 21:00"), calendar: calendar) == .done("Finish the chorus"), "done shows done")
+check(life.reaction(at: day("2026-12-08 20:10")) == .did, "he reacts")
+check(life.reaction(at: day("2026-12-08 20:25")) == nil, "for twenty minutes")
+check(!life.restToday(at: day("2026-12-08 20:30"), calendar: calendar), "done can't become not today")
+
+var resting = Life()
+_ = resting.setToday("Call Mum", at: morning, calendar: calendar)
+check(resting.restToday(at: day("2026-12-08 19:00"), calendar: calendar), "not today")
+check(resting.madeCount == 0 && resting.phase(at: day("2026-12-08 19:30"), calendar: calendar) == .quiet,
+      "not today adds nothing and goes quiet")
+check(resting.reaction(at: day("2026-12-08 19:01")) == .rest, "he takes it calmly")
+
+// His lines you can act on: once a day each.
+check(life.didLine("Ten minutes of sky.", at: morning, calendar: calendar), "a line done")
+check(!life.didLine("Ten minutes of sky.", at: day("2026-12-08 15:00"), calendar: calendar), "the same line once a day")
+check(life.didLine("Ten minutes of sky.", at: day("2026-12-09 10:00"), calendar: calendar), "and again tomorrow")
+check(life.doneLines.count == 1, "yesterday's done lines are dropped (\(life.doneLines))")
+check(life.madeCount == 3, "two lines and the one thing (\(life.madeCount))")
+
+// A studio hour: running, then asking what was made, then quiet.
+var studio = Life()
+_ = studio.setToday("Finish the chorus", at: morning, calendar: calendar)
+let session = studio.startStudio(minutes: 25, at: day("2026-12-08 10:00"), calendar: calendar)
+check(session.thing == "Finish the chorus" && session.end == day("2026-12-08 10:25"), "25 minutes on the one thing")
+check(studio.studio(at: day("2026-12-08 10:10")) == .running(end: day("2026-12-08 10:25"), thing: "Finish the chorus"), "running")
+check(studio.studio(at: day("2026-12-08 11:00")) == .over(thing: "Finish the chorus"), "time's up: what did you make?")
+check(studio.studio(at: day("2026-12-08 13:00")) == nil, "it stops asking after two hours")
+check(studio.finishStudio(note: "  ", at: day("2026-12-08 10:30")) && studio.madeCount == 0, "nothing said, nothing added")
+_ = studio.startStudio(minutes: 50, at: day("2026-12-08 14:00"), calendar: calendar)
+check(studio.finishStudio(note: "The bridge", at: day("2026-12-08 14:50")) && studio.madeCount == 1, "what was made goes in")
+check(studio.studioMinutes == 50, "the last length is remembered")
+
+// Filing: the app takes what's waiting; the count holds.
+let ids = Set(life.inbox.prefix(2).map(\.id))
+life.filed(ids, total: 2)
+check(life.inbox.count == 1 && life.madeCount == 3, "filed two, one waiting, three in all")
+let round = try! JSONDecoder().decode(Life.self, from: JSONEncoder().encode(life))
+check(round == life, "the day survives the keychain")
+check((try? JSONDecoder().decode(Life.self, from: Data("{}".utf8)))?.madeCount == 0, "an empty copy reads as an empty day")
+check((try? JSONDecoder().decode(Life.self, from: Data(#"{"archived":7,"future":true}"#.utf8)))?.madeCount == 7,
+      "unknown fields are ignored, known ones kept")
+
+print("iPhone core checks passed: \(thoughts.count) lines and \(quotes.count) quotes, a week without repeats, seasons, every pose drawn, \(actions.count) actions, the day's one thing, the room and the studio.")

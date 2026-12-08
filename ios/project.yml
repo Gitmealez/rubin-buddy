@@ -11,14 +11,14 @@
 # ios/install.sh reinstalls). Your team ID and the bundle ID prefix go in
 # ios/local.env, which is gitignored — see ios/README.md.
 #
-# The app and its widgets share one keychain group, for the Another count
-# (Shared/SharedSkip.swift). Free Apple IDs can't have an App Group, but their
-# profiles allow any keychain group under the team.
+# The app and its widgets share one keychain group, for the Another count and
+# your day (Shared/SharedStore.swift). Free Apple IDs can't have an App Group,
+# but their profiles allow any keychain group under the team.
 
 name: Rick
 options:
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "18.0"
   createIntermediateGroups: true
   developmentLanguage: en
 
@@ -49,6 +49,8 @@ targets:
         buildPhase: resources
       - path: my-quotes.txt
         buildPhase: resources
+      - path: actions.txt
+        buildPhase: resources
     entitlements:
       path: Rick/Rick.entitlements
       properties:
@@ -64,6 +66,8 @@ targets:
           UIColorName: Paper
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIRequiresFullScreen: true
+        # The studio hour's countdown on the Lock Screen and in the Dynamic Island.
+        NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLName: rick
             CFBundleURLSchemes: [rick]
@@ -88,6 +92,8 @@ targets:
       - path: quotes.txt
         buildPhase: resources
       - path: my-quotes.txt
+        buildPhase: resources
+      - path: actions.txt
         buildPhase: resources
     entitlements:
       path: RickWidgets/RickWidgets.entitlements

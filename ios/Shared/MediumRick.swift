@@ -84,10 +84,12 @@ struct Stars: View {
 }
 
 struct MediumRick<Another: View>: View {
-    let moment: Moment
+    let glance: Glance
     /// Clear or Tinted home screen: no background, one tint for everything but him.
     let accented: Bool
     let another: Another
+
+    private var moment: Moment { glance.moment }
 
     /// Who said it, for a quote; otherwise the theme it sits under.
     private var label: String {
@@ -138,12 +140,13 @@ struct MediumRick<Another: View>: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 6)
-                another
+                if !glance.replaced { another }
             }
             line(ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .id(moment.thought.text)
                 .transition(.push(from: .bottom))
+            TodayStrip(glance: glance, ink: ink, accented: accented)
         }
         .padding(.leading, tail + 12)
         .padding(.trailing, 12)
