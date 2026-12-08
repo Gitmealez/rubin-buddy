@@ -213,7 +213,7 @@ struct RickScreen: View {
     var body: some View {
         ZStack {
             (scheme == .dark ? RickArt.night : RickArt.paper).ignoresSafeArea()
-            VStack(spacing: 24) {
+            VStack(spacing: 18) {
                 HStack(spacing: 22) {
                     Spacer()
                     Button { model.sheet = .studio } label: {
@@ -243,7 +243,9 @@ struct RickScreen: View {
                 AnimatedRick(pose: model.celebrating ? Pose(animation: "fistpump", frame: 0)
                                  : model.nodding ? Pose(animation: "nod", frame: 0) : model.pose,
                              outfit: model.outfit)
-                    .frame(height: 230)
+                    // Up to 230 pt, smaller when the keyboard is up for the Today card.
+                    .frame(minHeight: 76, maxHeight: 230)
+                    .layoutPriority(1)
                     .onTapGesture { model.another() }
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint("Another thought")

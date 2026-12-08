@@ -190,7 +190,7 @@ struct RickWidgetView: View {
                 author.layoutPriority(1)
                 HStack(alignment: .bottom) {
                     RickSprite(image: sprite, maxPoints: 2)
-                    another(compact: true)
+                    if !entry.glance.replaced { another(compact: true) }
                 }
             }
         }
