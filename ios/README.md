@@ -47,6 +47,24 @@ the words | who | where you found it
 Then `sh ios/install.sh` and they join the deck (the automatic renewal, every
 four days or so, picks them up too). A line with no "who" is skipped, so a quote never shows as Rick's own.
 
+You don't have to copy a quote out by hand if its source is a web page. Write
+just its first and last few words, with a link, on a line starting with `#@`:
+
+```
+#@ The first words … the last words. | who | where | link
+```
+
+Then one command fills in every such line and puts the result on your phone:
+
+```
+python3 ios/add-quotes.py
+```
+
+It opens each link, copies the passage between those words into the line,
+and runs `install.sh` (`--no-install` to fill only). Lines it can't fill —
+the page needs JavaScript, or the words aren't there — stay as they were, and
+it names them. Videos, books and PDFs still need copying by hand.
+
 ## Widgets can't animate
 
 An iPhone widget is a series of snapshots, not a running view. Rick's widget
@@ -127,6 +145,7 @@ Three things learned the hard way:
 | `Rick/RickApp.swift` | The app, and a gallery of medium widgets (`-widgetGallery` launch argument) for checking the design without a home screen — the shortest line, the longest, the longest quote, every time of day. |
 | `quotes.txt` | Attributed public-domain quotes: `the words \| who \| where \| link`. |
 | `my-quotes.example.txt` | The start of your own `my-quotes.txt` (gitignored). |
+| `add-quotes.py` | Fills in `#@` lines in `my-quotes.txt` from their links, then runs `install.sh`. |
 | `RickWidgets/RickWidgets.swift` | The widgets, their day of snapshots, and the Another button. |
 | `Shared/SharedSkip.swift` | The Another count the app and the widgets share, in the keychain. |
 | `install.sh` | Build, sign, install, and renew. |

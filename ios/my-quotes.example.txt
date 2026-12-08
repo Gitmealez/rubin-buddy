@@ -9,5 +9,11 @@
 # Example (remove the leading # to use it):
 # Simplify, simplify. | Thoreau | Walden, ch. 2 (1854)
 #
-# Run `sh ios/install.sh` after editing to put the new quotes on your phone
-# now; otherwise the next automatic renewal (every four days or so) does.
+# From a web page you can write just the first and last few words, with the
+# link, on a line starting with #@ — the script copies the rest in for you:
+#
+#   #@ The first words … the last words. | who | where | link
+#
+# Then run `python3 ios/add-quotes.py`: it fills in every #@ line and puts
+# the quotes on your phone. After editing by hand, `sh ios/install.sh` does
+# that; otherwise the next automatic renewal (every four days or so) does.
