@@ -3,7 +3,9 @@
 #   cd ios && xcodegen
 #
 # Rick.xcodeproj is not committed. The art and the words are the Mac app's own:
-# ../frames and ../lines.txt are copied into both the app and its widgets.
+# ../frames and ../lines.txt are copied into both the app and its widgets,
+# with quotes.txt (attributed quotes) and your own my-quotes.txt (gitignored;
+# install.sh starts it from my-quotes.example.txt).
 #
 # Signing: a free Apple ID works (Apple expires those installs after 7 days;
 # ios/install.sh reinstalls). Your team ID and the bundle ID prefix go in
@@ -39,6 +41,10 @@ targets:
         buildPhase: resources
       - path: ../lines.txt
         buildPhase: resources
+      - path: quotes.txt
+        buildPhase: resources
+      - path: my-quotes.txt
+        buildPhase: resources
     info:
       path: Rick/Info.plist
       properties:
@@ -69,6 +75,10 @@ targets:
         type: folder
         buildPhase: resources
       - path: ../lines.txt
+        buildPhase: resources
+      - path: quotes.txt
+        buildPhase: resources
+      - path: my-quotes.txt
         buildPhase: resources
     info:
       path: RickWidgets/Info.plist

@@ -7,10 +7,18 @@
 
 import Foundation
 
-/// One of his lines, and the theme it sits under in lines.txt.
+/// One of his lines, and the theme it sits under in lines.txt — or a quote,
+/// word for word, with who said it and where.
 struct Thought: Hashable, Codable {
     let text: String
     let theme: String
+    var author: String? = nil
+    var source: String? = nil
+
+    var isQuote: Bool { author != nil }
+
+    /// The words as shown: a quote in its quotation marks, his own lines bare.
+    var shown: String { isQuote ? "\u{201C}\(text)\u{201D}" : text }
 }
 
 enum Lines {
@@ -33,6 +41,24 @@ enum Lines {
             if !line.isEmpty { thoughts.append(Thought(text: line, theme: theme)) }
         }
         return thoughts
+    }
+}
+
+enum Quotes {
+    /// quotes.txt and my-quotes.txt: `the words | who | where`, one per line,
+    /// blank lines and `#` comments ignored. Anything after a third `|` (a
+    /// link to the text, say) is kept in the file for checking, not shown.
+    /// A line that doesn't say who is skipped rather than shown as his.
+    static func parse(_ raw: String) -> [Thought] {
+        raw.split(separator: "\n").compactMap { rawLine in
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty, !line.hasPrefix("#") else { return nil }
+            let fields = line.split(separator: "|", omittingEmptySubsequences: false)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+            guard fields.count >= 2, !fields[0].isEmpty, !fields[1].isEmpty else { return nil }
+            let source = fields.count > 2 && !fields[2].isEmpty ? fields[2] : nil
+            return Thought(text: fields[0], theme: "quotes", author: fields[1], source: source)
+        }
     }
 }
 
@@ -113,10 +139,12 @@ struct Pose: Hashable, Codable {
 }
 
 enum Schedule {
-    /// What he's doing at that hour. A few stills per stretch of the day,
-    /// varied hour to hour, all of them frames the Mac app plays.
+    /// What he's doing at that moment. A few stills per stretch of the day,
+    /// changing every quarter hour — a widget can't animate, but each glance
+    /// can catch him doing something else. All of them frames the Mac plays.
     static func pose(at date: Date, calendar: Calendar = .current) -> Pose {
         let hour = calendar.component(.hour, from: date)
+        let quarter = calendar.component(.minute, from: date) / 15
         let choices: [Pose]
         switch hour {
         case 23, 0..<6:   // asleep sitting up, Z's rising
@@ -127,12 +155,15 @@ enum Schedule {
                        Pose(animation: "tea", frame: 1)]
         case 9..<12:
             choices = [Pose(animation: "think", frame: 1), Pose(animation: "glint", frame: 2),
-                       Pose(animation: "idle", frame: 0)]
+                       Pose(animation: "idle", frame: 0), Pose(animation: "adjust", frame: 1),
+                       Pose(animation: "glance", frame: 1)]
         case 12..<14:
             choices = [Pose(animation: "stretch", frame: 1), Pose(animation: "tea", frame: 3)]
         case 14..<18:
             choices = [Pose(animation: "stroke", frame: 1), Pose(animation: "glance", frame: 1),
-                       Pose(animation: "look", frame: 0), Pose(animation: "idle", frame: 0)]
+                       Pose(animation: "look", frame: 0), Pose(animation: "idle", frame: 0),
+                       Pose(animation: "tea", frame: 0), Pose(animation: "glint", frame: 3),
+                       Pose(animation: "glance", frame: 3)]
         case 18..<21:     // evening practice
             choices = [Pose(animation: "meditate", frame: 0), Pose(animation: "meditate", frame: 1)]
         default:
@@ -140,7 +171,7 @@ enum Schedule {
                        Pose(animation: "glint", frame: 3)]
         }
         let day = calendar.ordinality(of: .day, in: .year, for: date) ?? 0
-        return choices[(day * 7 + hour) % choices.count]
+        return choices[(day * 7 + hour * 4 + quarter) % choices.count]
     }
 
     /// The calendar's hat — the Mac app's rule: a witch's hat the last week
@@ -165,14 +196,18 @@ struct Moment: Hashable {
     let pose: Pose
     let outfit: String?
 
-    /// Now, then the top of each hour after it — a day of widget snapshots
+    /// Now, then every quarter hour after it — a day of widget snapshots
     /// worked out ahead, so the widget is right even if iOS rarely wakes it.
+    /// The line changes on the hour; the pose on every quarter.
     static func day(from start: Date, hours: Int = 24, skip: Int, deck: Deck,
                     calendar: Calendar = .current) -> [Moment] {
         var dates = [start]
-        if let top = calendar.dateInterval(of: .hour, for: start)?.end {
-            for i in 0..<max(0, hours) {
-                if let next = calendar.date(byAdding: .hour, value: i, to: top) { dates.append(next) }
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: start)
+        var quarter = parts
+        quarter.minute = ((parts.minute ?? 0) / 15) * 15
+        if let base = calendar.date(from: quarter) {
+            for i in 1...max(1, hours * 4) where hours > 0 {
+                if let next = calendar.date(byAdding: .minute, value: 15 * i, to: base) { dates.append(next) }
             }
         }
         return dates.map {

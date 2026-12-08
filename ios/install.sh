@@ -53,6 +53,8 @@ if [ "$mode" = "--if-expiring" ]; then
 fi
 
 cd "$here"
+# Your own quotes stay out of git; start the file the first time.
+[ -f my-quotes.txt ] || cp my-quotes.example.txt my-quotes.txt
 xcodegen --quiet || fail "xcodegen"
 
 if [ "$mode" = "--simulator" ]; then

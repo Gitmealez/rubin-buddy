@@ -3,3 +3,5 @@ Rick.xcodeproj/
 # Your team ID, bundle prefix and phone — never committed
 local.env
 build/
+# Your own quotes, word for word from wherever you found them — kept on this Mac
+my-quotes.txt

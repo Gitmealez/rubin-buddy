@@ -3,23 +3,58 @@
 Rick on your home screen and Lock Screen: one of his lines, a new one every
 hour, and a still of him doing what the hour has him doing — tea in the
 morning, thinking and stroking the beard by day, meditating in the evening,
-asleep with Z's rising at night. The seasonal hat by date, the same as on the
-Mac. An **Another** button on the widget for a different line without opening
-anything; tapping the widget opens the app on that same line.
+asleep with Z's rising at night (sleeping or meditating, his speech bubble
+becomes a thought bubble). His pose changes every quarter hour. The seasonal
+hat by date, the same as on the Mac. An **Another** button on the widget for a
+different line without opening anything; tapping the widget opens the app on
+that same line.
+
+About one hour in four he passes along someone else's words instead of his
+own: a quote, word for word, from one of 35 people who kept things simple —
+Nietzsche, Einstein, Thoreau, Seneca, Marcus Aurelius, Lao Tzu, Leonardo and
+others — in quotation marks, with the name where the theme usually goes. The
+app shows where each one comes from.
+
+The medium widget is the one made for the home screen: Rick beside a speech
+bubble, under a sky that follows the time of day — dawn, paper, golden hour,
+dusk, and night with stars. A short line gets big type; a long one wraps and
+shrinks to fit. On a Clear or Tinted home screen the bubble turns to an
+outline and Rick keeps his colours.
 
 The app has him animated at the Mac app's own timings, his line, Another
 thought, Keep (a kept-thoughts list), and Share as a picture.
 
-The art and the words are the Mac app's: `../frames` and `../lines.txt` are
+The art and his words are the Mac app's: `../frames` and `../lines.txt` are
 copied into the app and the widget when they're built, so there's one set of
-each for every Rick.
+each for every Rick. The quotes are the iPhone's own, in `quotes.txt`.
+
+## Quotes, and adding your own
+
+`quotes.txt` holds only public-domain text, because it ships in a public repo:
+first published before 1931 (public domain in the US now), in a translation
+published before 1931 too. Each line was checked against the full text at its
+link, and famous lines that turned out to be misattributed were left out.
+
+For anyone else — living people included — put the quotes you like in
+`my-quotes.txt`. It's gitignored, so it stays on your Mac and your phone.
+`install.sh` creates it the first time from `my-quotes.example.txt`. One per
+line, word for word:
+
+```
+the words | who | where you found it
+```
+
+Then `sh ios/install.sh` and they join the deck (the automatic renewal, every
+four days or so, picks them up too). A line with no "who" is skipped, so a quote never shows as Rick's own.
 
 ## Widgets can't animate
 
 An iPhone widget is a series of snapshots, not a running view. Rick's widget
-works out a day of them ahead — a line and a pose for each hour — so it stays
-right even when iOS rarely wakes it. He won't walk, groove or jump on the
-home screen; the app does animate.
+works out a day of them ahead — a line for each hour, a pose for each quarter
+hour — so it stays right even when iOS rarely wakes it. When one snapshot gives
+way to the next, the new line slides in and the new pose fades in; that's as
+much movement as a widget gets. He won't walk, groove or jump on the home screen; the app does
+animate.
 
 ## Building it yourself
 
@@ -88,10 +123,13 @@ Three things learned the hard way:
 | `project.yml` | The Xcode project, for XcodeGen. `Rick.xcodeproj` is generated, not committed. |
 | `Shared/RickCore.swift` | Which line, which pose, which hat — Foundation only. |
 | `Shared/RickViews.swift` | The sprite (whole points per pixel, so it stays crisp), his line, colours. |
-| `Rick/RickApp.swift` | The app. |
+| `Shared/MediumRick.swift` | The medium widget: the sky by hour, the speech (or thought) bubble, the stars. |
+| `Rick/RickApp.swift` | The app, and a gallery of medium widgets (`-widgetGallery` launch argument) for checking the design without a home screen — the shortest line, the longest, the longest quote, every time of day. |
+| `quotes.txt` | Attributed public-domain quotes: `the words \| who \| where \| link`. |
+| `my-quotes.example.txt` | The start of your own `my-quotes.txt` (gitignored). |
 | `RickWidgets/RickWidgets.swift` | The widgets, their day of snapshots, and the Another button. |
 | `install.sh` | Build, sign, install, and renew. |
-| `check-core.sh` | Checks `RickCore.swift` against the real `lines.txt` and frames with a plain `swiftc`. |
+| `check-core.sh` | Checks `RickCore.swift` against the real `lines.txt`, frames and `quotes.txt` with a plain `swiftc`. |
 | `make-icon.swift` | Draws the app icon from his idle frame. |
 
 The widget shares nothing with the app — no App Group, which a free Apple ID

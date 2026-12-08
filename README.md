@@ -218,8 +218,11 @@ render step's PNGs are uploaded as the `rick-render` artifact.
 
 A widget for the home screen and the Lock Screen: one of his lines, a new one
 every hour, and a still of him doing what the hour has him doing — tea in the
-morning, asleep with Z's at night, the seasonal hat by date — with an
-**Another** button right on it. The app has him animated. Same art, same lines.
+morning, asleep at night, the seasonal hat by date — beside a speech bubble
+under a sky that follows the time of day, with an **Another** button right on
+it. Some hours it's a quote instead — Nietzsche, Thoreau, Seneca, Lao Tzu,
+word for word and credited — and you can add your own. The app has him
+animated. Same art, same lines.
 Not on the App Store; you build it onto your own phone with Xcode, and a free
 Apple ID works. See [ios/README.md](ios/README.md).
 

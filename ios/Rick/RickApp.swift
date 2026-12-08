@@ -11,9 +11,13 @@ struct RickApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RickScreen()
-                .environmentObject(model)
-                .onOpenURL { model.open($0) }
+            if CommandLine.arguments.contains("-widgetGallery") {
+                WidgetGallery()
+            } else {
+                RickScreen()
+                    .environmentObject(model)
+                    .onOpenURL { model.open($0) }
+            }
         }
     }
 }
@@ -26,6 +30,9 @@ final class RickModel: ObservableObject {
 
     private var skip: Int
     private let defaults = UserDefaults.standard
+    /// When the line on screen was chosen, so coming back to the app only
+    /// changes it once the hour has moved on.
+    private var shownAt = Date()
 
     init() {
         skip = defaults.integer(forKey: "appSkip")
@@ -41,11 +48,17 @@ final class RickModel: ObservableObject {
         skip += 1
         defaults.set(skip, forKey: "appSkip")
         thought = RickArt.deck.thought(at: Date(), skip: skip)
+        shownAt = Date()
         nod()
     }
 
+    /// Coming back to the app: a new hour brings a new line. Within the hour,
+    /// keep what's showing — above all the line the widget just opened it on
+    /// (the link arrives before the app turns active, and used to be replaced).
     func refresh() {
+        guard !Calendar.current.isDate(shownAt, equalTo: Date(), toGranularity: .hour) else { return }
         thought = RickArt.deck.thought(at: Date(), skip: skip)
+        shownAt = Date()
     }
 
     func toggleKeep() {
@@ -64,7 +77,8 @@ final class RickModel: ObservableObject {
             let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "text" })?.value
         else { return }
-        thought = RickArt.deck.all.first { $0.text == text } ?? Thought(text: text, theme: "")
+        thought = RickArt.thought(for: text)
+        shownAt = Date()
         nod()
     }
 
@@ -92,11 +106,14 @@ struct RickScreen: View {
                     .accessibilityLabel("Kept thoughts")
                 }
                 Spacer()
-                ThoughtText(text: model.thought.text, size: 30)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 4)
-                    .id(model.thought.text)
-                    .transition(.opacity)
+                VStack(alignment: .leading, spacing: 10) {
+                    ThoughtText(text: model.thought.shown, size: 30)
+                    Attribution(thought: model.thought)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+                .id(model.thought.text)
+                .transition(.opacity)
                 AnimatedRick(pose: model.nodding ? Pose(animation: "nod", frame: 0) : model.pose,
                              outfit: model.outfit)
                     .frame(height: 260)
@@ -182,18 +199,45 @@ struct KeptList: View {
                         .foregroundStyle(.secondary)
                 }
                 ForEach(model.kept, id: \.self) { text in
-                    ThoughtText(text: text)
-                        .padding(.vertical, 6)
-                        .contextMenu {
-                            Button("Copy") { UIPasteboard.general.string = text }
-                            ShareLink(item: ThoughtCard.image(for: Thought(text: text, theme: ""), outfit: model.outfit),
-                                      preview: SharePreview(text))
+                    let thought = RickArt.thought(for: text)
+                    VStack(alignment: .leading, spacing: 6) {
+                        ThoughtText(text: thought.shown)
+                        Attribution(thought: thought, withSource: false)
+                    }
+                    .padding(.vertical, 6)
+                    .contextMenu {
+                        Button("Copy") {
+                            UIPasteboard.general.string = thought.author.map { "\(text) — \($0)" } ?? text
                         }
+                        ShareLink(item: ThoughtCard.image(for: thought, outfit: model.outfit),
+                                  preview: SharePreview(text))
+                    }
                 }
                 .onDelete(perform: model.remove)
             }
             .navigationTitle("Kept")
             .toolbar { Button("Done") { dismiss() } }
+        }
+    }
+}
+
+/// Who said it and where, under a quote. His own lines go unsigned.
+struct Attribution: View {
+    let thought: Thought
+    var withSource = true
+
+    var body: some View {
+        if let who = thought.author {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("— \(who)")
+                    .font(.subheadline.weight(.semibold))
+                if withSource, let source = thought.source {
+                    Text(source)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .foregroundStyle(.secondary)
         }
     }
 }
@@ -208,6 +252,11 @@ enum ThoughtCard {
                     .font(.custom("Georgia", size: 40))
                     .foregroundStyle(RickArt.ink)
                     .minimumScaleFactor(0.5)
+                if let who = thought.author {
+                    Text("— \(who)")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(RickArt.ink.opacity(0.8))
+                }
                 Text("A little company for the work. · rick-buddy.netlify.app")
                     .font(.system(size: 16))
                     .foregroundStyle(RickArt.ink.opacity(0.7))
@@ -248,4 +297,87 @@ struct InstallNote: View {
         else { return nil }
         return plist["ExpirationDate"] as? Date
     }()
+}
+
+/// Launch with -widgetGallery: the medium widget at an iPhone Pro Max's size,
+/// through the day and in both looks iOS gives it, for checking the design in
+/// one screenshot. Not reachable from the app's own screens.
+struct WidgetGallery: View {
+    private let hours = [7, 12, 18, 20, 2]
+
+    private func moment(at hour: Int) -> Moment {
+        let date = Calendar.current.date(bySettingHour: hour, minute: 30, second: 0, of: Date()) ?? Date()
+        return Moment.day(from: date, hours: 0, skip: hour, deck: RickArt.deck)[0]
+    }
+
+    /// A thought pinned to an hour, whatever the deck would deal.
+    private func pinned(_ thought: Thought, hour: Int = 12) -> Moment {
+        let date = Calendar.current.date(bySettingHour: hour, minute: 30, second: 0, of: Date()) ?? Date()
+        return Moment(date: date, thought: thought, pose: Schedule.pose(at: date), outfit: Schedule.outfit(on: date))
+    }
+
+    /// The worst case: the longest line under the longest label.
+    private var longest: Moment {
+        let lines = RickArt.deck.all.filter { !$0.isQuote }
+        let text = lines.map(\.text).max { $0.count < $1.count } ?? ""
+        let theme = lines.map(\.theme).max { $0.count < $1.count } ?? ""
+        return pinned(Thought(text: text, theme: theme))
+    }
+
+    /// The shortest line, for the biggest type.
+    private var shortest: Moment {
+        pinned(RickArt.deck.all.filter { !$0.isQuote }.min { $0.text.count < $1.text.count } ?? Thought(text: "", theme: ""))
+    }
+
+    /// The worst case for a quote: the longest words under the longest name.
+    private var quote: Moment? {
+        let quotes = RickArt.deck.all.filter(\.isQuote)
+        guard let words = quotes.max(by: { $0.text.count < $1.text.count }),
+              let who = quotes.compactMap(\.author).max(by: { $0.count < $1.count }) else { return nil }
+        return pinned(Thought(text: words.text, theme: "quotes", author: who), hour: 15)
+    }
+
+    private func card(_ hour: Int, accented: Bool, moment fixed: Moment? = nil,
+                      size: CGSize = CGSize(width: 364, height: 170)) -> some View {
+        let moment = fixed ?? moment(at: hour)
+        return MediumRick(
+            moment: moment, accented: accented,
+            another: Image(systemName: "arrow.clockwise")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(accented ? AnyShapeStyle(.primary) : AnyShapeStyle(RickArt.orange)))
+            .frame(width: size.width, height: size.height)
+            .background {
+                if accented {
+                    ZStack {
+                        LinearGradient(colors: [Color(red: 0.55, green: 0.40, blue: 0.27), Color(red: 0.30, green: 0.22, blue: 0.17)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                        Rectangle().fill(.ultraThinMaterial)
+                    }
+                } else {
+                    Sky.gradient(at: moment.date)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .environment(\.colorScheme, accented ? .dark : .light)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                card(12, accented: true, moment: shortest)
+                if let quote {
+                    card(15, accented: true, moment: quote)
+                    card(15, accented: false, moment: quote, size: CGSize(width: 329, height: 155))
+                }
+                card(12, accented: false, moment: longest, size: CGSize(width: 343, height: 161))
+                card(12, accented: true, moment: longest, size: CGSize(width: 329, height: 155))
+                card(12, accented: true)
+                card(2, accented: true)
+                ForEach(hours, id: \.self) { card($0, accented: false) }
+            }
+            .padding(.vertical, 20)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(red: 0.35, green: 0.33, blue: 0.36))
+    }
 }

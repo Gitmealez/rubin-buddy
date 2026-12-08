@@ -1,0 +1,120 @@
+# Quotes Rick passes along: other people's words, word for word, with who said
+# them and where. The widget shows them in quotation marks with the name where
+# the theme usually goes — never as his own.
+#
+# Only public-domain text goes in this file, because it ships in a public
+# repo: first published before 1931 (in the US, that's public domain now), in
+# a translation published before 1931 too — so Nietzsche reads in the Levy
+# edition's English, Seneca in Gummere's and Lao Tzu in Legge's. Every line
+# was checked against the full text at its link. Famous lines that turned out
+# to be misattributed were left out. Your own picks from anyone, living people
+# included, go in my-quotes.txt, which stays on your Mac.
+#
+# Some are only part of a longer sentence: those start with a capital letter
+# and end with a full stop, and a leading "And", "But", "For" or the like is
+# dropped. No word inside a quote is changed.
+#
+# Format: the words | who | where | link to the full text
+
+# ── Nietzsche (Levy edition translations, 1907–1913) ──────────────────────────
+Once for all I wish to be blind to many things. Wisdom sets bounds even to knowledge. | Nietzsche | Twilight of the Idols, Maxims and Missiles 5 (tr. Ludovici, 1911) | https://www.gutenberg.org/ebooks/52263
+If a man knows the wherefore of his existence, then the manner of it can take care of itself. | Nietzsche | Twilight of the Idols, Maxims and Missiles 12 (tr. Ludovici, 1911) | https://www.gutenberg.org/ebooks/52263
+What trifles constitute happiness! The sound of a bagpipe. | Nietzsche | Twilight of the Idols, Maxims and Missiles 33 (tr. Ludovici, 1911) | https://www.gutenberg.org/ebooks/52263
+The formula of my happiness: a Yea, a Nay, a straight line, goal… | Nietzsche | Twilight of the Idols, Maxims and Missiles 44 (tr. Ludovici, 1911) | https://www.gutenberg.org/ebooks/52263
+I tell you: one must still have chaos in one, to give birth to a dancing star. | Nietzsche | Thus Spake Zarathustra, Prologue 5 (tr. Common, 1909) | https://www.gutenberg.org/ebooks/1998
+Flee, my friend, into thy solitude! | Nietzsche | Thus Spake Zarathustra, The Flies in the Market-Place (tr. Common, 1909) | https://www.gutenberg.org/ebooks/1998
+To 'give style' to one's character—that is a grand and a rare art! | Nietzsche | The Joyful Wisdom 290 (tr. Common, 1910) | https://www.gutenberg.org/ebooks/52881
+Whoever has not two-thirds of his day for himself is a slave. | Nietzsche | Human, All-Too-Human I, 283 (tr. Zimmern, 1909) | https://www.gutenberg.org/ebooks/51935
+One step farther, and possession becomes lord, the possessor a slave. | Nietzsche | Miscellaneous Maxims and Opinions 317 (tr. Cohn, 1913) | https://www.gutenberg.org/ebooks/37841
+The snake that cannot cast its skin perishes. | Nietzsche | The Dawn of Day 573 (tr. Kennedy, 1911) | https://www.gutenberg.org/ebooks/39955
+One must renounce the bad taste of wishing to agree with many people. | Nietzsche | Beyond Good and Evil 43 (tr. Zimmern, 1907) | https://www.gutenberg.org/ebooks/4363
+One must part with all that which compels one to repeat 'no,' with ever greater frequency. | Nietzsche | Ecce Homo, Why I Am So Clever 8 (tr. Ludovici, 1911) | https://www.gutenberg.org/ebooks/52190
+No one can build thee the bridge, over which thou must cross the river of life, save thyself alone. | Nietzsche | Schopenhauer as Educator 1 (tr. Collins, 1910) | https://www.gutenberg.org/ebooks/38226
+
+# ── Einstein (a 1929 interview and a 1930 essay, as printed in English) ───
+Imagination is more important than knowledge. Knowledge is limited. Imagination encircles the world. | Einstein | Interview by G. S. Viereck, Saturday Evening Post (1929) | https://archive.org/details/WhatLifeMeansToEinstein_201712
+I am happy because I want nothing from anyone. | Einstein | Interview by G. S. Viereck, Saturday Evening Post (1929) | https://archive.org/details/WhatLifeMeansToEinstein_201712
+Reading after a certain age diverts the mind too much from its creative pursuits. | Einstein | Interview by G. S. Viereck, Saturday Evening Post (1929) | https://archive.org/details/WhatLifeMeansToEinstein_201712
+Possessions, outward success, publicity, luxury—to me these have always been contemptible. | Einstein | What I Believe, Forum and Century (1930, translated) | https://archive.org/details/sim_forum-and-century_1930-10_84_4
+I believe that a simple and unassuming manner of life is best for everyone, best both for the body and the mind. | Einstein | What I Believe, Forum and Century (1930, translated) | https://archive.org/details/sim_forum-and-century_1930-10_84_4
+
+# ── Thoreau and Emerson ───────────────────────────────────────────────────────
+Our life is frittered away by detail. | Thoreau | Walden, Where I Lived, and What I Lived For (1854) | https://www.gutenberg.org/ebooks/205
+Simplify, simplify. | Thoreau | Walden, Where I Lived, and What I Lived For (1854) | https://www.gutenberg.org/ebooks/205
+A man is rich in proportion to the number of things which he can afford to let alone. | Thoreau | Walden, Where I Lived, and What I Lived For (1854) | https://www.gutenberg.org/ebooks/205
+I say, beware of all enterprises that require new clothes, and not rather a new wearer of clothes. | Thoreau | Walden, Economy (1854) | https://www.gutenberg.org/ebooks/205
+It is not enough to be industrious; so are the ants. What are you industrious about? | Thoreau | Letter to H. G. O. Blake, 1857, in Letters to Various Persons (1865) | https://archive.org/details/letterstovarious00thor
+Insist on yourself; never imitate. | Emerson | Self-Reliance (1841) | https://www.gutenberg.org/ebooks/2944
+Nothing is at last sacred but the integrity of your own mind. | Emerson | Self-Reliance (1841) | https://www.gutenberg.org/ebooks/2944
+Converse with a mind that is grandly simple, and literature looks like word-catching. | Emerson | The Over-Soul (1841) | https://www.gutenberg.org/ebooks/2944
+
+# ── Makers and thinkers ───────────────────────────────────────────────────────
+Small rooms or dwellings discipline the mind, large ones weaken it. | Leonardo da Vinci | Notebooks 509 (tr. Richter, 1883) | https://www.gutenberg.org/ebooks/5000
+The greatest deception men suffer is from their own opinions. | Leonardo da Vinci | Notebooks 1180 (tr. Richter, 1883) | https://www.gutenberg.org/ebooks/5000
+Nature is pleased with simplicity, and affects not the pomp of superfluous causes. | Newton | Principia, Book III, Rule I (tr. Motte, 1729) | https://en.wikisource.org/wiki/The_Mathematical_Principles_of_Natural_Philosophy_(1846)/BookIII-Rules
+I do not rush into actual work. When I get an idea I start at once building it up in my imagination. | Tesla | My Inventions, ch. 1 (1919) | https://en.wikisource.org/wiki/My_Inventions
+Lose no time; be always employ'd in something useful; cut off all unnecessary actions. | Benjamin Franklin | Autobiography, the virtue of Industry | https://www.gutenberg.org/ebooks/20203
+The great things are not done only by impulse, but are a series of small things brought together. | Van Gogh | Letter to Theo, 1882, in Letters to His Brother (1927) | https://archive.org/details/bwb_C0-BNZ-746_1
+What would life be if we had no courage to attempt anything. | Van Gogh | Letter to Theo, 1881, in Letters to His Brother (1927) | https://archive.org/details/bwb_C0-BNZ-746_1
+Have nothing in your houses that you do not know to be useful or believe to be beautiful. | William Morris | The Beauty of Life (1880) | https://www.gutenberg.org/ebooks/3773
+All art starts from this simplicity; and the higher the art rises, the greater the simplicity. | William Morris | The Beauty of Life (1880) | https://www.gutenberg.org/ebooks/3773
+All the unhappiness of men arises from one single fact, that they cannot stay quietly in their own chamber. | Pascal | Pensées 139 (tr. Trotter, 1910) | https://archive.org/details/thoughtstrbywftr00pascuoft
+The present letter is a very long one, simply because I had no leisure to make it shorter. | Pascal | Provincial Letters, XVI (tr. M'Crie) | https://www.gutenberg.org/ebooks/73959
+All things excellent are as difficult as they are rare. | Spinoza | Ethics, Part V, Prop. 42, note (tr. Elwes, 1883) | https://www.gutenberg.org/ebooks/3800
+Reading is thinking with some one else's head instead of one's own. | Schopenhauer | On Thinking for Oneself (tr. Saunders, 1891) | https://www.gutenberg.org/ebooks/10714
+What a master a man would be in his own subject if he taught nothing useless! | Goethe | Maxims and Reflections 562 (tr. Saunders, 1893) | https://www.gutenberg.org/ebooks/33670
+The things that are true, good, excellent, are simple and always alike, whatever their appearance may be. | Goethe | Maxims and Reflections 468 (tr. Saunders, 1893) | https://www.gutenberg.org/ebooks/33670
+
+# ── Writers ───────────────────────────────────────────────────────────────────
+There is no greatness where simplicity, goodness, and truth are absent. | Tolstoy | War and Peace, Book 14, ch. 18 (tr. Maude) | https://www.gutenberg.org/ebooks/2600
+Everybody thinks of changing humanity, and nobody thinks of changing himself. | Tolstoy | Three Methods of Reform (1900) | https://archive.org/details/pamphletstransl00tolsgoog
+The art of art, the glory of expression and the sunshine of the light of letters is simplicity. | Whitman | Preface to Leaves of Grass (1855) | https://en.wikisource.org/wiki/Leaves_of_Grass_(1855)
+Nothing is better than simplicity. | Whitman | Preface to Leaves of Grass (1855) | https://en.wikisource.org/wiki/Leaves_of_Grass_(1855)
+Eschew surplusage. | Mark Twain | Fenimore Cooper's Literary Offenses (1895) | https://www.gutenberg.org/ebooks/3172
+The man with a new idea is a Crank until the idea succeeds. | Mark Twain | Following the Equator, ch. 32 (1897) | https://www.gutenberg.org/ebooks/2895
+Most people are other people. | Oscar Wilde | De Profundis (1905) | https://www.gutenberg.org/ebooks/921
+Striving to better, oft we mar what's well. | Shakespeare | King Lear, act 1, scene 4 | https://www.gutenberg.org/ebooks/100
+Well, less is more, Lucrezia: I am judged. | Robert Browning | Andrea del Sarto (1855) | https://www.gutenberg.org/ebooks/17393
+
+# ── The East (Legge, Giles and Müller translations, 1861–1893) ────────────────
+Clay is fashioned into vessels; but it is on their empty hollowness, that their use depends. | Lao Tzu | Tao Te Ching, ch. 11 (tr. Legge, 1891) | https://www.gutenberg.org/ebooks/216
+Who is content / Needs fear no shame. / Who knows to stop / Incurs no blame. | Lao Tzu | Tao Te Ching, ch. 44 (tr. Legge, 1891) | https://www.gutenberg.org/ebooks/216
+Sincere words are not fine; fine words are not sincere. | Lao Tzu | Tao Te Ching, ch. 81 (tr. Legge, 1891) | https://www.gutenberg.org/ebooks/216
+The tit, building its nest in the mighty forest, occupies but a single twig. | Zhuangzi | Chuang Tzu, ch. 1 (tr. Giles, 1889) | https://www.gutenberg.org/ebooks/59709
+A good cook changes his chopper once a year,—because he cuts. An ordinary cook, once a month,—because he hacks. | Zhuangzi | Chuang Tzu, ch. 3 (tr. Giles, 1889) | https://www.gutenberg.org/ebooks/59709
+The perfect man employs his mind as a mirror. | Zhuangzi | Chuang Tzu, ch. 7 (tr. Giles, 1889) | https://www.gutenberg.org/ebooks/59709
+The mechanic, who wishes to do his work well, must first sharpen his tools. | Confucius | Analects XV.9 (tr. Legge) | https://www.gutenberg.org/ebooks/3330
+Desire to have things done quickly prevents their being done thoroughly. | Confucius | Analects XIII.17 (tr. Legge) | https://www.gutenberg.org/ebooks/3330
+To go beyond is as wrong as to fall short. | Confucius | Analects XI.15 (tr. Legge) | https://www.gutenberg.org/ebooks/3330
+If there want but one basket of earth to complete the work, and I stop, the stopping is my own work. | Confucius | Analects IX.18 (tr. Legge) | https://www.gutenberg.org/ebooks/3330
+Let us live happily then, though we call nothing our own! | The Buddha | Dhammapada 200 (tr. Müller, 1881) | https://www.gutenberg.org/ebooks/2017
+You yourself must make an effort. | The Buddha | Dhammapada 276 (tr. Müller, 1881) | https://www.gutenberg.org/ebooks/2017
+
+# ── Stoics and Greeks (Gummere, Long, Hicks, Bailey, Burnet translations, 1862–1926) ───
+Nothing, Lucilius, is ours, except time. | Seneca | Letters to Lucilius 1 (tr. Gummere, 1917) | https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_1
+Everywhere means nowhere. | Seneca | Letters to Lucilius 2 (tr. Gummere, 1917) | https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_2
+They might perhaps have discovered the essentials, had they not sought the superfluous also. | Seneca | Letters to Lucilius 45 (tr. Gummere, 1917) | https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_45
+Our plans miscarry because they have no aim. | Seneca | Letters to Lucilius 71 (tr. Gummere, 1920) | https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_71
+Enough is never too little, and not-enough is never too much. | Seneca | Letters to Lucilius 119 (tr. Gummere, 1925) | https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_119
+Life is long enough, if you know how to use it. | Seneca | On the Shortness of Life, ch. 2 (tr. Stewart, 1889) | https://www.gutenberg.org/ebooks/64576
+The poor lack much; the greedy man lacks all. | Publilius Syrus | Quoted in Seneca, Letters to Lucilius 108 (tr. Gummere, 1925) | https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_108
+On every occasion a man should ask himself, Is this one of the unnecessary things? | Marcus Aurelius | Meditations IV.24 (tr. Long, 1862) | https://www.gutenberg.org/ebooks/15877
+Do not act as if thou wert going to live ten thousand years. | Marcus Aurelius | Meditations IV.17 (tr. Long, 1862) | https://www.gutenberg.org/ebooks/15877
+Do not disturb thyself by thinking of the whole of thy life. | Marcus Aurelius | Meditations VIII.36 (tr. Long, 1862) | https://www.gutenberg.org/ebooks/15877
+No longer talk at all about the kind of man that a good man ought to be, but be such. | Marcus Aurelius | Meditations X.16 (tr. Long, 1862) | https://www.gutenberg.org/ebooks/15877
+If it is not right, do not do it: if it is not true, do not say it. | Marcus Aurelius | Meditations XII.17 (tr. Long, 1862) | https://www.gutenberg.org/ebooks/15877
+Begin then from little things. | Epictetus | Enchiridion 12 (tr. Long, 1877) | https://en.wikisource.org/wiki/The_Discourses_of_Epictetus;_with_the_Encheiridion_and_Fragments/The_Encheiridion_or_Manual
+Let silence be the general rule, or let only what is necessary be said, and in few words. | Epictetus | Enchiridion 33 (tr. Long, 1877) | https://en.wikisource.org/wiki/The_Discourses_of_Epictetus;_with_the_Encheiridion_and_Fragments/The_Encheiridion_or_Manual
+The measure of possession (property) is to every man the body, as the foot is of the shoe. | Epictetus | Enchiridion 39 (tr. Long, 1877) | https://en.wikisource.org/wiki/The_Discourses_of_Epictetus;_with_the_Encheiridion_and_Fragments/The_Encheiridion_or_Manual
+It is impossible for a man to begin to learn that which he thinks that he knows. | Epictetus | Discourses II.17 (tr. Long, 1877) | https://en.wikisource.org/wiki/The_Discourses_of_Epictetus;_with_the_Encheiridion_and_Fragments/Book_2/Chapter_17
+Nothing is sufficient for him to whom what is sufficient seems little. | Epicurus | Vatican Sayings 68 (tr. Bailey, 1926) | https://archive.org/details/EpicurusTheExtantRemainsBaileyOxford1926_201309
+For most men rest is stagnation and activity madness. | Epicurus | Vatican Sayings 11 (tr. Bailey, 1926) | https://archive.org/details/EpicurusTheExtantRemainsBaileyOxford1926_201309
+They live ill who are always beginning to live. | Epicurus | Quoted in Seneca, Letters to Lucilius 23 (tr. Gummere, 1917) | https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_23
+How many things I can do without! | Socrates | Diogenes Laertius, Lives II.25 (tr. Hicks, 1925) | https://en.wikisource.org/wiki/Lives_of_the_Eminent_Philosophers/Book_II
+A child has beaten me in plainness of living. | Diogenes | Diogenes Laertius, Lives VI.37 (tr. Hicks, 1925) | https://en.wikisource.org/wiki/Lives_of_the_Eminent_Philosophers/Book_VI
+Stand out of my light. | Diogenes | Diogenes Laertius, Lives VI.38 (tr. Hicks, 1925) | https://en.wikisource.org/wiki/Lives_of_the_Eminent_Philosophers/Book_VI
+It is not good for men to get all they wish to get. | Heraclitus | Fragment 104, in Burnet, Early Greek Philosophy (1908) | https://www.gutenberg.org/ebooks/67097
+Those who seek for gold dig up much earth and find a little. | Heraclitus | Fragment 8, in Burnet, Early Greek Philosophy (1908) | https://www.gutenberg.org/ebooks/67097
+They who use few words do not need many laws. | Charillus of Sparta | In Plutarch, Apophthegms of Kings and Commanders (rev. Goodwin, 1870) | https://www.gutenberg.org/ebooks/78134
+They know not how much more the half is than the whole. | Hesiod | Works and Days 40 (tr. Evelyn-White, 1914) | https://www.gutenberg.org/ebooks/348
+He has half the deed done, who has made a beginning. | Horace | Epistles I.2 (tr. Smart, rev. Buckley) | https://www.gutenberg.org/ebooks/14020

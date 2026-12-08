@@ -19,11 +19,20 @@ enum RickArt {
         return try? JSONDecoder().decode(Manifest.self, from: data)
     }()
 
+    /// His lines, the quotes that ship with him, and your own (my-quotes.txt,
+    /// kept out of git), all in one deck.
     static let deck: Deck = {
-        let url = Bundle.main.url(forResource: "lines", withExtension: "txt")
-        let raw = url.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
-        return Deck(Lines.parse(raw))
+        func read(_ name: String) -> String {
+            let url = Bundle.main.url(forResource: name, withExtension: "txt")
+            return url.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+        }
+        return Deck(Lines.parse(read("lines")) + Quotes.parse(read("quotes")) + Quotes.parse(read("my-quotes")))
     }()
+
+    /// The thought with these words — a quote comes back with who said it.
+    static func thought(for text: String) -> Thought {
+        deck.all.first { $0.text == text } ?? Thought(text: text, theme: "")
+    }
 
     private static var cache: [String: UIImage] = [:]
 
