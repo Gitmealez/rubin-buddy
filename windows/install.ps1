@@ -280,17 +280,45 @@ function Install-Rick {
             Set-ItemProperty -Path $AppsKey -Name 'NoModify' -Value 1 -Type DWord
             Set-ItemProperty -Path $AppsKey -Name 'NoRepair' -Value 1 -Type DWord
 
-            if (-not $script:blockedByPolicy) {
-                try { Start-Process -FilePath $Exe -WorkingDirectory $Dest -ErrorAction Stop }
-                catch { Test-Blocked $_.Exception; if (-not $script:blockedByPolicy) { throw } }
-            }
-            if ($script:blockedByPolicy) { Say-Blocked }
-            $started = $false
-            for ($i = 0; $i -lt 25 -and -not $started -and -not $script:blockedByPolicy; $i++) {
-                Start-Sleep -Milliseconds 200
-                $started = [bool](Get-Process -Name rick -ErrorAction SilentlyContinue | Where-Object {
+            # The Windows shell starts him, the way the Start menu or the Run
+            # key at sign-in would, so he belongs to the desktop rather than to
+            # this terminal. Terminals inside apps (the Claude desktop app's, an
+            # IDE's) run their shells in a Windows job that ends everything in
+            # it when the terminal closes; a child started from here would go
+            # with it. The shell reports a blocked program in its own dialog,
+            # not here, so a quick --version run first notices Smart App
+            # Control. No shell to ask (Server Core, a CI runner): start him
+            # directly, as before.
+            if (-not $script:blockedByPolicy) { [void](Invoke-Rick '--version') }
+            function Test-Started {
+                [bool](Get-Process -Name rick -ErrorAction SilentlyContinue | Where-Object {
                     try { $_.Path -eq $Exe } catch { $false } })
             }
+            function Wait-Started {
+                for ($i = 0; $i -lt 25 -and -not $script:blockedByPolicy; $i++) {
+                    Start-Sleep -Milliseconds 200
+                    if (Test-Started) { return $true }
+                }
+                return $false
+            }
+            $started = $false
+            if (-not $script:blockedByPolicy) {
+                try {
+                    $shell = New-Object -ComObject Shell.Application
+                    $hwnd = 0
+                    $desktop = $shell.Windows().FindWindowSW(0, $null, 8, [ref]$hwnd, 1)  # SWC_DESKTOP, SWFO_NEEDDISPATCH
+                    if ($desktop) {
+                        $desktop.Document.Application.ShellExecute($Exe, '', $Dest, 'open', 1)
+                        $started = Wait-Started
+                    }
+                } catch { }
+            }
+            if (-not $started -and -not $script:blockedByPolicy) {
+                try { Start-Process -FilePath $Exe -WorkingDirectory $Dest -ErrorAction Stop }
+                catch { Test-Blocked $_.Exception; if (-not $script:blockedByPolicy) { throw } }
+                $started = Wait-Started
+            }
+            if ($script:blockedByPolicy) { Say-Blocked }
             Write-Host ''
             if ($started) { Say "Rick $version is on your screen, bottom-right." }
             else { Say "Installed $version, but he did not start. Try: $Exe" }
