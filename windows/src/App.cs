@@ -71,8 +71,67 @@ namespace Rick
         public double FailedAt;
         public double RecoveredAt;
         public int Helpers;
+        /// When the phase changed, oldest first (2.0).
+        public List<Mark> Timeline = new List<Mark>();
+        /// The exe the session runs in, e.g. WindowsTerminal.exe, for "Take me
+        /// there" (2.0). A file name only, never a path or a title.
+        public string Host;
+
+        /// "Clear ready": ready sessions you've already looked at, by ID, with
+        /// the update you saw. A newer update shows them again.
+        public static readonly Dictionary<string, double> Acknowledged = new Dictionary<string, double>();
 
         public string AgentName { get { return Provider == "codex" ? "Codex" : "Claude"; } }
+        public int HelperCount { get { return Math.Max(0, Math.Min(Helpers, 20)); } }
+
+        /// When the current phase began: its timeline mark, else the last update.
+        public double PhaseSince
+        {
+            get
+            {
+                if (Timeline.Count > 0 && Timeline[Timeline.Count - 1].Phase == Phase) return Timeline[Timeline.Count - 1].Time;
+                return Updated;
+            }
+        }
+
+        /// The last `window` seconds as runs of one phase each, oldest first,
+        /// for the panel's timeline. Time before the first mark is left out
+        /// rather than guessed; stale work past 30 minutes turns "unknown".
+        public List<Run> Segments(double now, double window)
+        {
+            double start = now - window;
+            List<Mark> marks = new List<Mark>(Timeline);
+            if (marks.Count == 0 || marks[marks.Count - 1].Phase != Phase) marks.Add(new Mark(PhaseSince, Phase));
+            List<Run> runs = new List<Run>();
+            for (int i = 0; i < marks.Count; i++)
+            {
+                Mark mark = marks[i];
+                double end = i + 1 < marks.Count ? marks[i + 1].Time : now;
+                double from = Math.Max(mark.Time, start);
+                if (end <= from || mark.Phase == "ended") continue;
+                if (mark.Phase == "working" && i + 1 == marks.Count && end - mark.Time > 1800)
+                {
+                    // The same rule as EffectivePhase: past half an hour of
+                    // silence the work is "unknown", not still going.
+                    double staleFrom = Math.Max(mark.Time + 1800, start);
+                    if (staleFrom > from) runs.Add(new Run(from, staleFrom, "working"));
+                    from = Math.Max(from, staleFrom);
+                    runs.Add(new Run(from, end, "unknown"));
+                    continue;
+                }
+                runs.Add(new Run(from, end, mark.Phase));
+            }
+            return runs;
+        }
+
+        /// "4m", "2h", "now": how long it's been in this phase.
+        public static string ShortDuration(double seconds)
+        {
+            if (seconds < 60) return "now";
+            if (seconds < 3600) return (int)(seconds / 60) + "m";
+            if (seconds < 86400) return (int)(seconds / 3600) + "h";
+            return (int)(seconds / 86400) + "d";
+        }
 
         /// Silence is not evidence of completion: keep an unresolved wait, but
         /// call stale work unknown rather than done.
@@ -110,16 +169,49 @@ namespace Rick
             o.TryGetNumber("recoveredAt", out s.RecoveredAt);
             double helpers;
             if (o.TryGetNumber("helpers", out helpers)) s.Helpers = Math.Max(0, Math.Min(20, (int)helpers));
+            List<object> timeline = o.Get("timeline") as List<object>;
+            if (timeline != null)
+            {
+                foreach (object item in timeline)
+                {
+                    List<object> pair = item as List<object>;
+                    if (pair == null || pair.Count != 2) continue;
+                    JNumber time = pair[0] as JNumber;
+                    string phase = pair[1] as string;
+                    if (time != null && phase != null) s.Timeline.Add(new Mark(time.Value, phase));
+                }
+                if (s.Timeline.Count > 48) s.Timeline.RemoveRange(0, s.Timeline.Count - 48);
+            }
+            s.Host = ValidHost(o.GetString("host"));
             return s;
         }
 
+        /// An exe file name and nothing else: no folders, nothing odd.
+        public static string ValidHost(string host)
+        {
+            if (string.IsNullOrEmpty(host) || host.Length > 64) return null;
+            if (!host.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || host.Length < 5) return null;
+            char first = host[0];
+            if (!((first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z') || (first >= '0' && first <= '9'))) return null;
+            foreach (char c in host)
+            {
+                bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+                    || c == '.' || c == '-' || c == '_' || c == ' ' || c == '(' || c == ')' || c == '+';
+                if (!ok) return null;
+            }
+            return host;
+        }
+
         /// AgentSession.ordered: waiting, ready, working, unknown, idle; newest
-        /// first within each; ended and week-old sessions dropped.
+        /// first within each; ended and week-old sessions dropped, and ready
+        /// ones you've cleared.
         public static List<Session> Ordered(IEnumerable<Session> all, double now)
         {
             List<Session> list = new List<Session>();
             foreach (Session s in all)
             {
+                double seen;
+                if (s.Phase == "ready" && Acknowledged.TryGetValue(s.Id, out seen) && seen >= s.Updated) continue;
                 if (s.Phase != "ended" && now - s.Updated < 7 * 86400) list.Add(s);
             }
             list.Sort(delegate(Session a, Session b)
@@ -129,6 +221,23 @@ namespace Rick
                 return b.Updated.CompareTo(a.Updated);
             });
             return list;
+        }
+
+        /// One phase change: `[timestamp, phase]` in the file.
+        public sealed class Mark
+        {
+            public readonly double Time;
+            public readonly string Phase;
+            public Mark(double time, string phase) { Time = time; Phase = phase; }
+        }
+
+        /// A stretch of one phase on the panel's timeline.
+        public sealed class Run
+        {
+            public readonly double Start;
+            public readonly double End;
+            public readonly string Phase;
+            public Run(double start, double end, string phase) { Start = start; End = end; Phase = phase; }
         }
     }
 

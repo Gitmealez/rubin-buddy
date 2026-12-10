@@ -18,14 +18,14 @@ function check(name, fn) {
   catch (e) { failures++; console.log('FAIL ' + name + ': ' + e.message); }
 }
 
-function run(args, input) {
+function run(args, input, extraEnv) {
   const t0 = Date.now();
-  const r = spawnSync(exe, args, { input, env, windowsHide: true });
+  const r = spawnSync(exe, args, { input, env: Object.assign({}, env, extraEnv || {}), windowsHide: true });
   return { code: r.status, stdout: r.stdout.toString(), stderr: r.stderr.toString(), ms: Date.now() - t0 };
 }
 
 const PROMPT = 'PRIVATE PROMPT do-not-store';
-function hook(event, extra, provider) {
+function hook(event, extra, provider, extraEnv) {
   const payload = Object.assign({
     session_id: 'sess-1', cwd: 'C:\\Users\\someone\\secret-dir\\my-project',
     prompt: PROMPT, transcript_path: 'C:\\Users\\someone\\.claude\\t.jsonl',
@@ -33,7 +33,7 @@ function hook(event, extra, provider) {
   }, extra || {});
   const args = ['--hook', event];
   if (provider) args.push(provider);
-  const r = run(args, JSON.stringify(payload));
+  const r = run(args, JSON.stringify(payload), extraEnv);
   check(event + ' silent exit 0 (' + r.ms + ' ms)', () => {
     assert.strictEqual(r.code, 0); assert.strictEqual(r.stdout, ''); assert.strictEqual(r.stderr, '');
   });
@@ -60,6 +60,13 @@ check('SessionStart record', () => {
   assert.deepStrictEqual(d.agents, []);
   assert.strictEqual(d.timeline.length, 1);
   assert.strictEqual(d.timeline[0][1], 'idle');
+});
+// Where it runs: the nearest ancestor with a window, as an exe name only, or
+// nothing at all (a CI runner has no windows).
+const HOST = /^[A-Za-z0-9][A-Za-z0-9 ._()+-]{0,59}\.exe$/i;
+check('host is an exe name or absent (' + read().host + ')', () => {
+  const d = read();
+  if (d.host !== undefined) { assert.ok(HOST.test(d.host), d.host); assert.ok(!/[\\/:]/.test(d.host)); }
 });
 sleep(5);
 hook('UserPromptSubmit');
@@ -112,8 +119,29 @@ check('no private content stored', () => {
   for (const bad of ['PRIVATE', 'SECRET', 'someone', 'secret-dir', 'transcript', 'agent-a', 'Explore']) assert.ok(!text.includes(bad), 'found ' + bad);
 });
 check('record keys', () => {
-  assert.deepStrictEqual(Object.keys(read()), ['id', 'project', 'phase', 'detail', 'updated', 'event', 'provider', 'failedAt', 'recoveredAt', 'fails', 'helpers', 'agents', 'timeline']);
+  const keys = ['id', 'project', 'phase', 'detail', 'updated', 'event', 'provider', 'failedAt', 'recoveredAt', 'fails', 'helpers', 'agents', 'timeline'];
+  const d = read();
+  assert.deepStrictEqual(Object.keys(d), d.host === undefined ? keys : keys.concat(['host']));
 });
+
+// The host rule (session-event.py's): looked up on SessionStart and
+// UserPromptSubmit, or while unknown; otherwise kept. RUBIN_TEST_HOST stands
+// in for the process walk; it goes through the same validation.
+const hostKey = crypto.createHash('sha256').update('claude:sess-host').digest('hex').slice(0, 24);
+const readHost = () => JSON.parse(fs.readFileSync(path.join(state, 'sessions', hostKey + '.json'), 'utf8'));
+const hostHook = (event, host) => { sleep(5); hook(event, { session_id: 'sess-host' }, null, { RUBIN_TEST_HOST: host }); };
+hostHook('SessionStart', 'WindowsTerminal.exe');
+check('host recorded on SessionStart', () => assert.strictEqual(readHost().host, 'WindowsTerminal.exe'));
+hostHook('PreToolUse', 'Code.exe');
+check('host kept on other events', () => assert.strictEqual(readHost().host, 'WindowsTerminal.exe'));
+hostHook('UserPromptSubmit', 'Code.exe');
+check('host refreshed on UserPromptSubmit', () => assert.strictEqual(readHost().host, 'Code.exe'));
+for (const bad of ['C:\\Program Files\\evil\\x.exe', '..\\x.exe', 'x.dll', 'name with "quotes".exe', '.exe', 'a'.repeat(70) + '.exe']) {
+  hostHook('UserPromptSubmit', bad);
+  check('host rejects ' + JSON.stringify(bad.slice(0, 30)) + ', keeps the last good one', () => assert.strictEqual(readHost().host, 'Code.exe'));
+}
+hostHook('SessionEnd', '');
+check('host kept through the end of the session', () => { const d = readHost(); assert.strictEqual(d.phase, 'ended'); assert.strictEqual(d.host, 'Code.exe'); });
 check('no stray temp files', () => { assert.deepStrictEqual(fs.readdirSync(path.join(state, 'sessions')).filter(f => f.endsWith('.tmp')), []); });
 
 // Late writer can't overwrite newer state: covered by timestamps; codex provider separate file.
@@ -138,7 +166,7 @@ const noArgs = run(['--hook'], '{}');
 check('unknown event/provider/no event -> silent 0', () => { for (const r of [bad, badProvider, noArgs]) { assert.strictEqual(r.code, 0); assert.strictEqual(r.stdout, ''); } });
 check('nothing written for garbage', () => {
   const names = fs.readdirSync(path.join(state, 'sessions')).filter(f => f.endsWith('.json'));
-  assert.strictEqual(names.length, 2, names.join(','));
+  assert.strictEqual(names.length, 3, names.join(','));
 });
 const k3 = crypto.createHash('sha256').update('claude:big').digest('hex').slice(0, 24);
 check('big not written', () => assert.ok(!fs.existsSync(path.join(state, 'sessions', k3 + '.json'))));
@@ -153,7 +181,7 @@ for (let i = 0; i < 16; i++) {
     if (--pending === 0) {
       check('16 concurrent sessions recorded', () => {
         const names = fs.readdirSync(path.join(state, 'sessions')).filter(f => f.endsWith('.json'));
-        assert.strictEqual(names.length, 18);
+        assert.strictEqual(names.length, 19);
       });
       console.log(failures ? failures + ' FAILED' : 'all passed');
       console.log('sample record: ' + fs.readFileSync(file, 'utf8'));

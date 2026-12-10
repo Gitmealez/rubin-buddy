@@ -3,7 +3,8 @@
 // The Windows twin of session-event.py: same record, same privacy rules. It
 // keeps only a hashed session ID, the project folder's name, the phase, when
 // commands last failed and recovered, how many subagents are running (as
-// hashes of their IDs), and a short history of phase changes.
+// hashes of their IDs), a short history of phase changes, and the file name
+// of the app the session runs in (WindowsTerminal.exe, Code.exe).
 //
 // Never reads transcripts, never saves prompts, tool input or paths, never
 // touches the network, never prints, always exits 0.
@@ -196,6 +197,14 @@ namespace Rick
                 if (lastPhase != phase) timeline.Add(new List<object> { new JNumber(timestamp), phase });
                 while (timeline.Count > MaxTimeline) timeline.RemoveAt(0);
                 data.Set("timeline", timeline);
+
+                // The app it runs in, for "Take me there": looked up when a
+                // session starts or takes a prompt (or when we don't know
+                // yet), otherwise kept. Only the exe's file name.
+                string host = null;
+                if (evt == "SessionStart" || evt == "UserPromptSubmit" || !previous.Has("host")) host = HostApp.Find();
+                if (host == null) host = Session.ValidHost(previous.GetString("host"));
+                if (host != null) data.Set("host", host);
 
                 string temp = Path.Combine(target, key + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp");
                 try
