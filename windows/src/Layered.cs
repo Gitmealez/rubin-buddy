@@ -57,26 +57,28 @@ namespace Rick
             base.WndProc(ref m);
         }
 
+        // One DIB section per window, kept selected into a memory DC and
+        // reused while the size stays the same: he redraws several times a
+        // second all day, and a fresh bitmap each time is garbage for nothing.
+        private IntPtr memory;
+        private IntPtr bitmap;
+        private IntPtr previous;
+        private IntPtr bits;
+        private int bitsWidth;
+        private int bitsHeight;
+        private int[] premultiplied;
+
         /// Puts straight-alpha ARGB pixels on screen at (x, y), at their size.
         public void Present(int[] argb, int width, int height, int x, int y)
         {
             IntPtr screen = Native.GetDC(IntPtr.Zero);
-            IntPtr memory = Native.CreateCompatibleDC(screen);
-            IntPtr bitmap = IntPtr.Zero;
-            IntPtr previous = IntPtr.Zero;
             try
             {
-                Native.BITMAPINFOHEADER header = new Native.BITMAPINFOHEADER();
-                header.biSize = Marshal.SizeOf(typeof(Native.BITMAPINFOHEADER));
-                header.biWidth = width;
-                header.biHeight = -height;  // top-down
-                header.biPlanes = 1;
-                header.biBitCount = 32;
-                IntPtr bits;
-                bitmap = Native.CreateDIBSection(screen, ref header, 0, out bits, IntPtr.Zero, 0);
-                if (bitmap == IntPtr.Zero) return;
-                Marshal.Copy(Premultiply(argb), 0, bits, width * height);
-                previous = Native.SelectObject(memory, bitmap);
+                if (!EnsureBits(screen, width, height)) return;
+                int count = width * height;
+                if (premultiplied == null || premultiplied.Length != count) premultiplied = new int[count];
+                Premultiply(argb, premultiplied, count);
+                Marshal.Copy(premultiplied, 0, bits, count);
 
                 Native.POINT destination = new Native.POINT(x, y);
                 Native.SIZE size = new Native.SIZE(width, height);
@@ -90,16 +92,68 @@ namespace Rick
             }
             finally
             {
-                if (previous != IntPtr.Zero) Native.SelectObject(memory, previous);
-                if (bitmap != IntPtr.Zero) Native.DeleteObject(bitmap);
-                Native.DeleteDC(memory);
                 Native.ReleaseDC(IntPtr.Zero, screen);
             }
+        }
+
+        private bool EnsureBits(IntPtr screen, int width, int height)
+        {
+            if (bitmap != IntPtr.Zero && bitsWidth == width && bitsHeight == height) return true;
+            FreeBits();
+            memory = Native.CreateCompatibleDC(screen);
+            Native.BITMAPINFOHEADER header = new Native.BITMAPINFOHEADER();
+            header.biSize = Marshal.SizeOf(typeof(Native.BITMAPINFOHEADER));
+            header.biWidth = width;
+            header.biHeight = -height;  // top-down
+            header.biPlanes = 1;
+            header.biBitCount = 32;
+            bitmap = Native.CreateDIBSection(screen, ref header, 0, out bits, IntPtr.Zero, 0);
+            if (bitmap == IntPtr.Zero)
+            {
+                FreeBits();
+                return false;
+            }
+            previous = Native.SelectObject(memory, bitmap);
+            bitsWidth = width;
+            bitsHeight = height;
+            return true;
+        }
+
+        private void FreeBits()
+        {
+            if (memory != IntPtr.Zero && previous != IntPtr.Zero) Native.SelectObject(memory, previous);
+            if (bitmap != IntPtr.Zero) Native.DeleteObject(bitmap);
+            if (memory != IntPtr.Zero) Native.DeleteDC(memory);
+            memory = bitmap = previous = bits = IntPtr.Zero;
+            bitsWidth = bitsHeight = 0;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            FreeBits();
+            base.Dispose(disposing);
         }
 
         public void MoveTo(int x, int y)
         {
             Native.SetWindowPos(Handle, Native.HWND_TOPMOST, x, y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+        }
+
+        /// Moves without touching the stacking order: for the windows that
+        /// travel with him (the candle, his helpers).
+        public void MoveQuietly(int x, int y)
+        {
+            if (!IsHandleCreated) return;
+            Native.SetWindowPos(Handle, IntPtr.Zero, x, y, 0, 0,
+                Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | 0x4 /* SWP_NOZORDER */);
+        }
+
+        /// Just below another topmost window (him), without taking focus.
+        public void KeepBelow(IntPtr above)
+        {
+            if (!IsHandleCreated || above == IntPtr.Zero) return;
+            Native.SetWindowPos(Handle, above, 0, 0, 0, 0,
+                Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         }
 
         /// Other topmost windows come and go; stay above them without taking focus.
@@ -110,21 +164,19 @@ namespace Rick
                 Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
         }
 
-        private static int[] Premultiply(int[] argb)
+        private static void Premultiply(int[] argb, int[] result, int count)
         {
-            int[] result = new int[argb.Length];
-            for (int i = 0; i < argb.Length; i++)
+            for (int i = 0; i < count; i++)
             {
                 int c = argb[i];
                 int a = (c >> 24) & 0xFF;
                 if (a == 255) { result[i] = c; continue; }
-                if (a == 0) continue;
+                if (a == 0) { result[i] = 0; continue; }
                 int r = ((c >> 16) & 0xFF) * a / 255;
                 int g = ((c >> 8) & 0xFF) * a / 255;
                 int b = (c & 0xFF) * a / 255;
                 result[i] = (a << 24) | (r << 16) | (g << 8) | b;
             }
-            return result;
         }
     }
 }

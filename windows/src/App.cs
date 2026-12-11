@@ -193,7 +193,6 @@ namespace Rick
         private bool reduceMotion;
         private string outfit;
         private int[] shownFrame;
-        private int shownHelpers = -1;
         private int shownPixel;
 
         // Speech.
@@ -403,6 +402,7 @@ namespace Rick
 
         private void PlaceAtStart()
         {
+            PrepareDesk();  // window standing defaults, a sit to resume (App.Desk.cs)
             double savedX = prefs.GetDouble("x", double.NaN), savedBottom = prefs.GetDouble("bottom", double.NaN);
             if (!double.IsNaN(savedX) && !double.IsNaN(savedBottom))
             {
@@ -477,10 +477,11 @@ namespace Rick
             }
         }
 
+        /// His spot on the desktop. Standing on a window isn't one.
         private void SavePosition()
         {
-            prefs.Set("x", (double)x);
-            prefs.Set("bottom", (double)bottom);
+            if (PerchedOnWindow) return;
+            SaveHome();
         }
 
         /// His sprite as speech sees it: the top trimmed to his head unless a
@@ -570,17 +571,35 @@ namespace Rick
         private static bool Contains(string[] list, string item) { return Array.IndexOf(list, item) >= 0; }
 
         /// Ask for an animation. Inserts the shades-up/shades-down gesture when
-        /// the target's shades don't match where they are now, and routes into
-        /// and out of sitting through sitdown/standup. Same rules as the Mac.
+        /// the target's shades don't match where they are now, routes into and
+        /// out of sitting through sitdown/standup and out of the headphones
+        /// through unphones. Same rules as the Mac.
         private void Request(string name)
         {
             Animation target;
             if (!sprites.Animations.TryGetValue(name, out target)) return;
-            // Held up in the air, the body is busy; it plays once he's down.
-            if (dragging && (current == "grabbed" || current == "held"))
+            // A click's nod: sitting with you he stays seated, and with the
+            // headphones on a nod is what he's already doing.
+            if (name == "nod" && (Sitting || IsMusicState(current))) return;
+            // Mid-jump, mid-throw or held up in the air, the body is busy.
+            // Whatever was asked for plays once he's back on his feet.
+            if ((hop != null && hop.Leaps) || fling != null || (dragging && (current == "grabbed" || current == "held")))
             {
                 afterDrag = name;
                 return;
+            }
+            // Out for a stroll: hop back to his spot first; this plays on landing.
+            if (stroll != null)
+            {
+                int bx, bb;
+                StrollBase(out bx, out bb);
+                EndStroll();
+                Jump(bx, bb);
+                if (hop != null && hop.Leaps)
+                {
+                    afterDrag = name;
+                    return;
+                }
             }
             if (reduceMotion)
             {
@@ -597,9 +616,20 @@ namespace Rick
                 return;
             }
 
+            // The headphones come off before he does anything else, the same
+            // way standup comes before anything that isn't sitting.
+            if (IsMusicState(current) && !IsMusicState(name) && name != "unphones")
+            {
+                pendingTarget = name == "idle" ? null : name;  // unphones resolves to idle itself
+                Play("unphones");
+                return;
+            }
+            if (current == "phones" && name == "groove") return;  // already on the way
+
             // Leaving the floor: anything that isn't sitting goes through standup.
             if (Contains(SittingStates, current) && !Contains(SittingStates, name) && name != "standup")
             {
+                sitReason = null;
                 pendingTarget = name == "idle" ? null : name;  // standup resolves to idle itself
                 Play("standup");
                 return;
@@ -643,6 +673,14 @@ namespace Rick
                     Play(bridge);
                     return;
                 }
+            }
+            // Standing, shades down: now the headphones can go on, unless they
+            // already are (landing a jump with them on).
+            if (name == "groove" && !IsMusicState(current) && sprites.Animations.ContainsKey("phones"))
+            {
+                pendingTarget = null;
+                Play("phones");
+                return;
             }
             pendingTarget = null;
             Play(name);
@@ -698,16 +736,21 @@ namespace Rick
             if (animation.Frames.Count == 0) return;
             Frame frame = animation.Frames[Math.Min(frameIndex, animation.Frames.Count - 1)];
             int[] pixels = frame.Wearing(outfit);
-            int dots = Math.Min(helpers, Painter.MaxDots);
-            if (!force && pixels == shownFrame && dots == shownHelpers && pixel == shownPixel) return;
+            int glowStep = GlowStep;
+            if (!force && pixels == shownFrame && pixel == shownPixel && mirrored == shownMirrored && glowStep == shownGlow)
+                return;
             int w, h;
-            int[] canvas = Painter.Render(sprites, pixels, pixel, dots, out w, out h);
+            // Into the same buffer each time: he redraws all day.
+            canvas = Painter.Render(sprites, pixels, pixel, mirrored, canvas, out w, out h);
+            if (glowStep > 0) glowPainter.Apply(canvas, w, h, pixels, pixel, mirrored, glowStep / 100.0);
             width = w;
             height = h;
             if (window.IsHandleCreated) window.Present(canvas, w, h, x, bottom - h);
             shownFrame = pixels;
-            shownHelpers = dots;
             shownPixel = pixel;
+            shownMirrored = mirrored;
+            shownGlow = glowStep;
+            if (candle != null && candle.Shown && candle.Width != w) RenderCandle();
         }
 
         /// Idle fidgets: only ever started from idle, so returning to his
@@ -724,7 +767,15 @@ namespace Rick
                 ScheduleNextFidget();
                 return;
             }
-            if (current != "idle" || now < nextFidgetAt || reduceMotion || dragging) return;
+            if (current != "idle" || now < nextFidgetAt || reduceMotion || dragging || pressed || Sitting
+                || hop != null || fling != null)
+                return;
+            // Now and then, instead of a gesture, a little walk along his edge.
+            if (lastFidget != "stroll" && random.Next(4) == 0 && StartStroll())
+            {
+                lastFidget = "stroll";
+                return;
+            }
             // Never the same gesture twice running.
             List<string> pool = new List<string>();
             foreach (string gesture in FidgetPool)
@@ -770,11 +821,14 @@ namespace Rick
             nextFidgetAt = DateTime.UtcNow.AddSeconds(Between(fidgetEvery));
         }
 
-        /// What he should be doing when nothing in particular is happening.
+        /// What he should be doing when nothing in particular is happening:
+        /// the sit, an agent's state (a finished turn's nod is already done),
+        /// or the groove.
         private string RestingPose()
         {
+            if (Sitting) return "meditate";
             string pose = sessions.Count > 0 ? AgentPose(sessions[0]) : "idle";
-            return pose == "nod" ? "idle" : pose;
+            return WithMusic(pose == "nod" ? "idle" : pose);
         }
 
         private static string AgentPose(Session session)
@@ -836,12 +890,14 @@ namespace Rick
             pressAt = Cursor.Position;
             grabOffset = new Point(pressAt.X - x, pressAt.Y - (bottom - height));
             bubble.Hide();
+            DeskGrab(pressAt);  // caught mid-air; a throw's speed is measured from here
         }
 
         private void OnMouseMove(object sender, MouseEventArgs e)
         {
             if (!pressed) return;
             Point cursor = Cursor.Position;
+            NoteTrail(cursor);
             if (!dragging)
             {
                 Size slop = SystemInformation.DragSize;
@@ -851,10 +907,8 @@ namespace Rick
             }
             int left = cursor.X - grabOffset.X, top = cursor.Y - grabOffset.Y;
             // Crossing between monitors works; vanishing off all of them doesn't.
-            if (!OnSomeScreen(new Rectangle(left, top, width, height), false)) return;
-            x = left;
-            bottom = top + height;
-            window.MoveTo(left, top);
+            if (!OnAMonitor(new Rectangle(left, top, width, height))) return;
+            Move(left, top + height);
         }
 
         private void OnMouseUp(object sender, MouseEventArgs e)
@@ -868,11 +922,23 @@ namespace Rick
             pressed = false;
             if (!dragging)
             {
+                // Mid-breath, a click means "enough": he stands, nothing more.
+                if (breathing)
+                {
+                    CancelBreath(true);
+                    return;
+                }
                 Clicked();
                 return;
             }
             dragging = false;
-            Dropped();
+            // Let go mid-swing: thrown. Stopped before letting go: dropped.
+            double vx, vy;
+            if (!reduceMotion && ReleaseVelocity(out vx, out vy)
+                && Math.Sqrt(vx * vx + vy * vy) > Flight.ThrowFrom * dpi / 96.0)
+                ThrowHim(vx, vy);
+            else
+                Dropped();
         }
 
         private void Clicked()
@@ -889,6 +955,10 @@ namespace Rick
 
         private void PickedUp()
         {
+            EndStroll();
+            sitReason = null;  // whatever sit this was, it's over
+            if (breathing) CancelBreath(false);
+            heldWithPhones = IsMusicState(current);
             afterDrag = null;
             fidgetUntil = null;
             if (!reduceMotion && sprites.Animations.ContainsKey("grabbed"))
@@ -901,7 +971,7 @@ namespace Rick
         private void Dropped()
         {
             Rescale();
-            SavePosition();
+            DeskDropped();  // his spot on a window, in an app, or on the desktop
             string next = afterDrag ?? RestingPose();
             afterDrag = null;
             if (reduceMotion || !sprites.Animations.ContainsKey("touchdown"))
@@ -1149,12 +1219,14 @@ namespace Rick
             lastSignature = signature;
             if (top == null)
             {
-                if (current != "idle" && pendingTarget != "idle") Request("idle");
+                string rest = DeskPose(null, "idle");
+                if (rest != null && current != rest && pendingTarget != rest) Request(rest);
                 return;
             }
             string pose = AgentPose(top);
             NoteStateEvent(pose);
-            if (pose != current && pose != pendingTarget && pose != afterDrag) Request(pose);
+            pose = DeskPose(top, pose);  // a knock, proud, the groove, a sit (App.Desk.cs)
+            if (pose != null && pose != current && pose != pendingTarget && pose != afterDrag) Request(pose);
         }
 
         private static Session ReadSession(string file)
@@ -1177,12 +1249,17 @@ namespace Rick
             fidgetUntil = null;
             if (pose == "nod" || pose == "idle") nextFidgetAt = now.AddSeconds(Between(fidgetAfterRest));
             else ScheduleNextFidget();
+            bool longRun = NoteBusy(pose);  // how long this run of work went on (App.Desk.cs)
+            if (Sitting || breathing || asideNow) return;
             // A finished turn sometimes earns a Finishing line; only sometimes,
-            // and never twice inside the cooldown.
-            if (pose == "nod" && CanSpeakContextual() && random.Next(3) == 0) SpeakContextual("finishing");
+            // and never twice inside the cooldown. A LONG run ending always
+            // deserves the word, cooldown or not.
+            if (longRun && !bubble.IsVisible && !InQuietHour && !dragging) SpeakContextual("finishing");
+            else if (pose == "nod" && CanSpeakContextual() && random.Next(3) == 0) SpeakContextual("finishing");
         }
 
-        /// A permission wait gets a word naming the project, once per wait.
+        /// A permission wait gets a word naming the project, once per wait
+        /// (and a knock on the glass: DeskPose).
         private void AnnouncePermissionWaits(double now)
         {
             Session announce = null;
@@ -1196,7 +1273,7 @@ namespace Rick
             announcedWaits.IntersectWith(waiting);
             if (announce == null) return;
             announcedWaits.Add(announce.Id);
-            if (InQuietHour || dragging) return;
+            if (InQuietHour || dragging || Sitting || breathing || asideNow) return;
             Say(announce.AgentName + "\u2019s asking you something in " + announce.Project + ".", 8);
         }
 
@@ -1474,11 +1551,17 @@ namespace Rick
         private void BringBack()
         {
             bubble.Hide();
+            CancelHop();
+            fling = null;
+            EndStroll();
+            SetPerchedOn(PerchUnknown);  // standing on windows, he finds his window again from here
             PlaceAtDefault();
             SavePosition();
             Render(true);
+            window.MoveTo(x, bottom - height);
+            PlaceCompanions();
             window.KeepOnTop();
-            Request("glasses");
+            Request(Sitting ? "meditate" : "glasses");
         }
 
         private static bool StartupEnabled

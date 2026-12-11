@@ -2,8 +2,10 @@
 //
 // Renders him exactly as the live windows would (same painter, same DPI
 // arithmetic, same bubble layout) to PNGs, so his look can be checked without
-// a screen: a few animations frame by frame, a bubble, the helper dots, two
-// little desktop scenes, and the tray icon.
+// a screen: a few animations frame by frame, a bubble, two little desktop
+// scenes, the tray icon, and in desk\ the desktop side: jumps, throws,
+// strolls, headphones, the glow, his helpers, the candle, and him standing on
+// a window.
 
 using System;
 using System.Collections.Generic;
@@ -49,9 +51,8 @@ namespace Rick
                 int iw, ih;
                 int[] plain = Painter.Render(sprites, idle.Pixels, pixel, 0, out iw, out ih);
                 Pixels.SavePng(plain, iw, ih, Path.Combine(directory, "idle-0-plain.png"));
-                int[] busy = Painter.Render(sprites, idle.Wearing(outfit), pixel, 3, out iw, out ih);
-                Pixels.SavePng(busy, iw, ih, Path.Combine(directory, "idle-0-helpers.png"));
-                written += 2;
+                written++;
+                written += DeskShots.Write(directory, sprites, pixel, dpi / 96.0, outfit);
 
                 double dpiScale = dpi / 96.0;
                 string line = "Half of this is scaffolding.";
@@ -154,6 +155,146 @@ namespace Rick
             Pixels.Composite(scene, sceneW, sceneH, bubble, bw, bh, placement.X, placement.Y);
             Pixels.SavePng(scene, sceneW, sceneH, Path.Combine(directory, file));
             return 1;
+        }
+    }
+
+    /// The desktop side (App.Desk.cs), drawn the way the live windows draw
+    /// it: the jump, throw, stroll and headphones frames, the glow, his
+    /// helpers, the candle, and him standing on a window and inside a
+    /// maximized one. Into <dir>\desk.
+    internal static class DeskShots
+    {
+        private static readonly string[] Poses =
+        {
+            "charge", "flip", "land", "leap", "touchdown", "puff", "walk", "grabbed", "held", "phones", "groove",
+            "unphones", "feel", "fingerup", "sway", "charge-phones", "flip-phones", "land-phones", "knock", "proud",
+            "sitdown", "meditate", "sleep", "standup", "stretch", "candle", "helper",
+        };
+
+        public static int Write(string root, SpriteSet sprites, int pixel, double scale, string outfit)
+        {
+            string directory = Path.Combine(root, "desk");
+            Directory.CreateDirectory(directory);
+            int written = 0, w, h;
+            foreach (string name in Poses)
+            {
+                Animation animation;
+                if (!sprites.Animations.TryGetValue(name, out animation)) continue;
+                for (int i = 0; i < animation.Frames.Count; i++)
+                {
+                    int[] art = Painter.Render(sprites, animation.Frames[i].Wearing(outfit), pixel, false, null, out w, out h);
+                    Pixels.SavePng(OnBackdrop(art, w, h), w, h, Path.Combine(directory, name + "-" + i + ".png"));
+                    written++;
+                }
+            }
+            // Walking left: the profile frames mirrored.
+            Animation walk;
+            if (sprites.Animations.TryGetValue("walk", out walk))
+            {
+                int[] art = Painter.Render(sprites, walk.Frames[0].Wearing(outfit), pixel, true, null, out w, out h);
+                Pixels.SavePng(OnBackdrop(art, w, h), w, h, Path.Combine(directory, "walk-0-left.png"));
+                written++;
+            }
+
+            // The glow, through its breath, on the working pose.
+            GlowPainter glow = new GlowPainter();
+            int[] stroke = sprites.Animations["stroke"].Frames[0].Wearing(outfit);
+            foreach (double level in new[] { 0.2, 0.42, 0.64 })
+            {
+                int[] art = Painter.Render(sprites, stroke, pixel, false, null, out w, out h);
+                glow.Apply(art, w, h, stroke, pixel, false, level);
+                Pixels.SavePng(OnBackdrop(art, w, h), w, h,
+                    Path.Combine(directory, "glow-" + (int)(level * 100) + ".png"));
+                written++;
+            }
+
+            // Helpers beside him: one, three, four, and seven ("+3").
+            HelpersArt helpers = new HelpersArt(sprites);
+            int[] idle = sprites.Animations["idle"].Frames[0].Wearing(outfit);
+            foreach (int count in new[] { 1, 3, 4, 7 })
+            {
+                helpers.SetCount(count);
+                int hw, hh;
+                int[] crowd = helpers.Render(pixel, scale, true, null, out hw, out hh);
+                int[] him = Painter.Render(sprites, idle, pixel, false, null, out w, out h);
+                int sceneW = hw + w, sceneH = h;
+                int[] scene = Backdrop(sceneW, sceneH);
+                Pixels.Composite(scene, sceneW, sceneH, crowd, hw, hh, 0, 0);
+                Pixels.Composite(scene, sceneW, sceneH, him, w, h, hw - 2 * pixel, 0);
+                Pixels.SavePng(scene, sceneW, sceneH, Path.Combine(directory, "helpers-" + count + ".png"));
+                written++;
+            }
+
+            // Sitting with you: the candle just to his right.
+            Animation candle;
+            if (sprites.Animations.TryGetValue("candle", out candle))
+            {
+                int[] him = Painter.Render(sprites, sprites.Animations["meditate"].Frames[0].Wearing(outfit), pixel,
+                    false, null, out w, out h);
+                int cw, ch;
+                int[] flame = Painter.Render(sprites, candle.Frames[0].Pixels, pixel, false, null, out cw, out ch);
+                int sceneW = w + 14 * pixel, sceneH = h;
+                int[] scene = Backdrop(sceneW, sceneH);
+                Pixels.Composite(scene, sceneW, sceneH, flame, cw, ch, 14 * pixel, 0);
+                Pixels.Composite(scene, sceneW, sceneH, him, w, h, 0, 0);
+                Pixels.SavePng(scene, sceneW, sceneH, Path.Combine(directory, "sit-candle.png"));
+                written++;
+            }
+
+            written += WindowScene(directory, "perch-top.png", sprites, pixel, scale, outfit, false);
+            written += WindowScene(directory, "perch-maximized.png", sprites, pixel, scale, outfit, true);
+            return written;
+        }
+
+        /// A desktop with one window: him on its top edge (glowing, two
+        /// helpers beside him), or inside it when it's maximized.
+        private static int WindowScene(string directory, string file, SpriteSet sprites, int pixel, double scale,
+            string outfit, bool maximized)
+        {
+            int sceneW = (int)(720 * scale), sceneH = (int)(460 * scale), taskbar = (int)(48 * scale);
+            Rectangle area = new Rectangle(0, 0, sceneW, sceneH - taskbar);
+            Rectangle frame = maximized ? area
+                : new Rectangle((int)(90 * scale), (int)(150 * scale), (int)(460 * scale), (int)(250 * scale));
+            int[] scene = Backdrop(sceneW, sceneH);
+            Painter.Fill(scene, sceneW, 0, sceneH - taskbar, sceneW, taskbar, unchecked((int)0xFF202020));
+            Painter.Fill(scene, sceneW, frame.X, frame.Y, frame.Width, frame.Height, unchecked((int)0xFFFAFAFA));
+            Painter.Fill(scene, sceneW, frame.X, frame.Y, frame.Width, (int)(32 * scale), unchecked((int)0xFFE6E6E6));
+            Painter.Fill(scene, sceneW, frame.X, frame.Y + (int)(32 * scale), frame.Width, (int)(48 * scale),
+                unchecked((int)0xFFF1F1F1));
+
+            int w, h;
+            int[] stroke = sprites.Animations["stroke"].Frames[0].Wearing(outfit);
+            int[] him = Painter.Render(sprites, stroke, pixel, false, null, out w, out h);
+            new GlowPainter().Apply(him, w, h, stroke, pixel, false, 0.55);
+            int left, bottom;
+            PerchMath.Origin(frame, area, true, w, h, sprites.Baseline * pixel, scale, 0.85, null, out left, out bottom);
+            HelpersArt helpers = new HelpersArt(sprites);
+            helpers.SetCount(2);
+            int hw, hh;
+            int[] crowd = helpers.Render(pixel, scale, true, null, out hw, out hh);
+            Pixels.Composite(scene, sceneW, sceneH, crowd, hw, hh, left + 2 * pixel - hw, bottom - hh);
+            Pixels.Composite(scene, sceneW, sceneH, him, w, h, left, bottom - h);
+            Pixels.SavePng(scene, sceneW, sceneH, Path.Combine(directory, file));
+            return 1;
+        }
+
+        private static int[] Backdrop(int w, int h)
+        {
+            int[] scene = new int[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                int r = 58 + y * 40 / h, g = 96 + y * 50 / h, b = 140 + y * 40 / h;
+                int color = unchecked((int)0xFF000000) | (r << 16) | (g << 8) | b;
+                for (int x = 0; x < w; x++) scene[y * w + x] = color;
+            }
+            return scene;
+        }
+
+        private static int[] OnBackdrop(int[] art, int w, int h)
+        {
+            int[] scene = Backdrop(w, h);
+            Pixels.Composite(scene, w, h, art, w, h, 0, 0);
+            return scene;
         }
     }
 }

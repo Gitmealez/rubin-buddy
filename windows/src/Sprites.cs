@@ -233,42 +233,48 @@ namespace Rick
         }
     }
 
-    /// Draws Rick at a whole number of screen pixels per sprite pixel, plus
-    /// the dots for any helpers (subagents) at work beside him.
+    /// Draws Rick at a whole number of screen pixels per sprite pixel.
+    /// Helpers (subagents) stand beside him in a window of their own now
+    /// (Companions.cs), as on the Mac, so his canvas is just him.
     internal static class Painter
     {
-        /// Sprite columns kept clear on his left for the helper dots.
-        public const int StripColumns = 3;
-        public const int MaxDots = 6;
+        /// Sprite columns kept clear on his left. None since the helpers moved
+        /// out; kept so callers that add it still line up.
+        public const int StripColumns = 0;
         public static readonly int ClaudeOrange = unchecked((int)0xFFE87A52);
+        /// The Mac's Palette.working, for the "+3" beside the helpers.
+        public static readonly int Working = unchecked((int)0xFFD97857);
         public static readonly int Ink = unchecked((int)0xFF17120F);
 
+        /// `helpers` is no longer drawn here; see HelpersArt.
         public static int[] Render(SpriteSet sprites, int[] frame, int pixel, int helpers, out int width, out int height)
         {
-            int columns = sprites.Width + StripColumns;
-            width = columns * pixel;
-            height = sprites.Height * pixel;
-            int[] output = new int[width * height];
-            for (int y = 0; y < sprites.Height; y++)
+            return Render(sprites, frame, pixel, false, null, out width, out height);
+        }
+
+        /// Into `reuse` when it's the right size. `mirrored`: facing left (the
+        /// profile frames are drawn facing right).
+        public static int[] Render(SpriteSet sprites, int[] frame, int pixel, bool mirrored, int[] reuse,
+            out int width, out int height)
+        {
+            return Render(frame, sprites.Width, sprites.Height, pixel, mirrored, reuse, out width, out height);
+        }
+
+        public static int[] Render(int[] frame, int columns, int rows, int pixel, bool mirrored, int[] reuse,
+            out int width, out int height)
+        {
+            width = (columns + StripColumns) * pixel;
+            height = rows * pixel;
+            int[] output = reuse != null && reuse.Length == width * height ? reuse : new int[width * height];
+            Array.Clear(output, 0, output.Length);
+            for (int y = 0; y < rows; y++)
             {
-                for (int x = 0; x < sprites.Width; x++)
+                for (int x = 0; x < columns; x++)
                 {
-                    int color = frame[y * sprites.Width + x];
+                    int color = frame[y * columns + (mirrored ? columns - 1 - x : x)];
                     if (((color >> 24) & 0xFF) == 0) continue;
                     Fill(output, width, (x + StripColumns) * pixel, y * pixel, pixel, pixel, color);
                 }
-            }
-            // Helpers: one small Claude-orange spark each, stacked up from the
-            // ground beside him, two sprite pixels square with a dark base.
-            int dots = Math.Min(helpers, MaxDots);
-            int ground = sprites.Height - sprites.Baseline;  // first row below his feet
-            for (int i = 0; i < dots; i++)
-            {
-                int top = ground - 2 - i * 3;
-                if (top < sprites.Headroom) break;
-                Fill(output, width, 0, top * pixel, 2 * pixel, 2 * pixel, ClaudeOrange);
-                Fill(output, width, 0, (top + 2) * pixel - Math.Max(1, pixel / 3), 2 * pixel, Math.Max(1, pixel / 3),
-                    unchecked((int)0xFFB4542F));
             }
             return output;
         }
