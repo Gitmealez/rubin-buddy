@@ -97,6 +97,7 @@ jobs:
           & $csc /nologo /target:winexe /optimize+ /warn:4 `
             /codepage:65001 /out:windows/build/rick.exe /reference:System.Web.Extensions.dll `
             /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Core.dll `
+            /win32icon:windows/rick.ico `
             (Get-ChildItem windows/src -Filter *.cs | ForEach-Object FullName)
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

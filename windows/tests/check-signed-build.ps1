@@ -35,7 +35,7 @@ New-Item -ItemType Directory -Force $release | Out-Null
 $releasedExe = Join-Path $release 'rick.exe'
 & $csc /nologo /target:winexe /optimize+ /codepage:65001 "/out:$releasedExe" /reference:System.Web.Extensions.dll `
     /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Core.dll `
-    (Join-Path $src 'windows\src\*.cs') | Out-Null
+    ('/win32icon:' + (Join-Path $src 'windows\rick.ico')) (Join-Path $src 'windows\src\*.cs') | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'test build failed' }
 function Write-Checksum { (Get-FileHash -Algorithm SHA256 -Path $releasedExe).Hash.ToLowerInvariant() + '  rick.exe' | Set-Content -Path (Join-Path $release 'rick.exe.sha256') -Encoding Ascii }
 

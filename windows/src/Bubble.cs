@@ -36,7 +36,8 @@ namespace Rick
         public static readonly Color Paper = Color.FromArgb(0xF6, 0xF3, 0xEC);  // beard white
         public static readonly Color InkColor = Color.FromArgb(0x17, 0x12, 0x0F);  // outline
         private const double MaxTextWidth = 260;  // DIPs
-        private const double FontSize = 15;       // DIPs, the Mac's default
+        /// DIPs: Settings > Text Size (13, 15, 18 or 22), 15 like the Mac's default.
+        public static double TextSize = 15;
 
         private readonly LayeredForm form = new LayeredForm(true);
         private DateTime hideAt = DateTime.MaxValue;
@@ -131,7 +132,7 @@ namespace Rick
             double spriteDips = spritePixel / scale;
             layout.Pixel = Math.Max(1, (int)Math.Round(Math.Min(spriteDips, 2.0) * scale, MidpointRounding.AwayFromZero));
             layout.Tail = layout.Pixel * 3;
-            layout.FontPixels = (float)(FontSize * scale);
+            layout.FontPixels = (float)(TextSize * scale);
             using (Font font = MakeFont(layout.FontPixels))
             using (Bitmap probe = new Bitmap(1, 1, PixelFormat.Format32bppArgb))
             using (Graphics g = Graphics.FromImage(probe))

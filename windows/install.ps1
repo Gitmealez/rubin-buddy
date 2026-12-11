@@ -201,9 +201,11 @@ function Install-Rick {
         } else {
             Say "Building $version (this takes a few seconds)..."
             $sources = Join-Path $src 'windows\src\*.cs'
+            $icon = @()
+            if (Test-Path (Join-Path $src 'windows\rick.ico')) { $icon = @('/win32icon:' + (Join-Path $src 'windows\rick.ico')) }
             $log = & $csc /nologo /target:winexe /optimize+ /codepage:65001 "/out:$built" `
                 /reference:System.Web.Extensions.dll /reference:System.Drawing.dll `
-                /reference:System.Windows.Forms.dll /reference:System.Core.dll $sources
+                /reference:System.Windows.Forms.dll /reference:System.Core.dll @icon $sources
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path $built)) {
                 $log | ForEach-Object { Write-Host "    $_" }
                 Fail 'Build failed.'

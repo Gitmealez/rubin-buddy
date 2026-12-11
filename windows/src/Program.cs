@@ -4,6 +4,7 @@
 //   rick.exe --hook <Event> [claude|codex]   hook adapter: stdin JSON -> session record
 //   rick.exe --hooks add|remove|status [--codex]   wire him into Claude Code / Codex
 //   rick.exe --snapshot <dir>         render frames and a bubble to PNGs, then exit
+//   rick.exe --render-panel <dir>     render the 2.0 windows, a thought picture and the GIF
 //   rick.exe --version
 //
 // Built on the user's own PC by install.ps1 with the C# 5 compiler that ships
@@ -44,6 +45,8 @@ namespace Rick
                         return 0;
                     case "--snapshot":
                         return SnapshotMain(args);
+                    case "--render-panel":
+                        return RenderPanelMain(args);
                     case "--check-update":
                         return Updater.Cli();
                 }
@@ -62,6 +65,7 @@ namespace Rick
                 + "  rick.exe --hooks add|remove|status [--codex]\n"
                 + "  rick.exe --hook <Event> [claude|codex]  (what the hooks call)\n"
                 + "  rick.exe --snapshot <dir>             render PNGs and exit\n"
+                + "  rick.exe --render-panel <dir>         render his panel and windows to PNGs\n"
                 + "  rick.exe --check-update               compare with the latest VERSION\n"
                 + "  rick.exe --version\n\n"
                 + "Settings live in his tray icon, or right-click him.\n"
@@ -81,6 +85,16 @@ namespace Rick
                 return 2;
             }
             return Snapshot.Run(args[1]);
+        }
+
+        private static int RenderPanelMain(string[] args)
+        {
+            if (args.Length < 2)
+            {
+                Cli.WriteLine("usage: rick.exe --render-panel <dir>");
+                return 2;
+            }
+            return PanelRender.Run(args[1]);
         }
 
         private static bool StdinLooksLikeHookPayload()
