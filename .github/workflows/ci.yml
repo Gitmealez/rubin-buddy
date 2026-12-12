@@ -1,7 +1,7 @@
 name: CI
 
 # Every branch and pull request gets the same checks a release does, before
-# anything reaches main (where a push IS a release: every installed Rick
+# anything reaches main (where a push IS a release: every installed Otto
 # rebuilds himself from it). Nothing here commits or deploys.
 #
 # The Mac job also renders the companion panel, the welcome card and a sheet of
@@ -89,7 +89,7 @@ jobs:
 
       # Exactly what install.ps1 runs on a user's PC: the C# compiler that
       # ships with .NET Framework 4, which every Windows 10 and 11 has.
-      - name: Compile Rick for Windows with the built-in C# compiler
+      - name: Compile Otto for Windows with the built-in C# compiler
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force windows/build | Out-Null

@@ -1,4 +1,4 @@
-# Quotes Rick passes along: other people's words, word for word, with who said
+# Quotes Otto passes along: other people's words, word for word, with who said
 # them and where. The widget shows them in quotation marks with the name where
 # the theme usually goes — never as his own.
 #

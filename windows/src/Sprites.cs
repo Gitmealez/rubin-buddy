@@ -91,7 +91,7 @@ namespace Rick
                             string outfitFile = outfits.GetString(outfit);
                             if (outfitFile == null) continue;
                             try { frame.Outfits[outfit] = LoadPixels(Path.Combine(dir, outfitFile), set.Width, set.Height); }
-                            catch (Exception) { }  // a missing hat is not a missing Rick
+                            catch (Exception) { }  // a missing hat is not a missing Otto
                         }
                     }
                     animation.Frames.Add(frame);
@@ -233,7 +233,7 @@ namespace Rick
         }
     }
 
-    /// Draws Rick at a whole number of screen pixels per sprite pixel, plus
+    /// Draws Otto at a whole number of screen pixels per sprite pixel, plus
     /// the dots for any helpers (subagents) at work beside him.
     internal static class Painter
     {

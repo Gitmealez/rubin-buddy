@@ -10,7 +10,7 @@ if [ "$MODE" != "--unsigned" ]; then
     : "${RUBIN_SIGN_IDENTITY:?Set a Developer ID Application identity}"
     : "${RUBIN_NOTARY_PROFILE:?Set a Keychain notarytool profile}"
 fi
-OUT="dist/Rick.app"
+OUT="dist/Otto.app"
 # Only replace this script's generated staging bundle.
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
@@ -29,7 +29,7 @@ out = Path(sys.argv[1])
 version = Path('VERSION').read_text().strip()
 (out / 'Contents/Info.plist').write_bytes(plistlib.dumps({
     'CFBundleExecutable':'buddy', 'CFBundleIdentifier':'co.desklify.rubinbuddy',
-    'CFBundleName':'Rick', 'CFBundleDisplayName':'Rick', 'CFBundlePackageType':'APPL',
+    'CFBundleName':'Otto', 'CFBundleDisplayName':'Otto', 'CFBundlePackageType':'APPL',
     'CFBundleShortVersionString':version, 'CFBundleVersion':version,
     'LSMinimumSystemVersion':'13.0', 'LSUIElement':True,
     'NSHighResolutionCapable':True,
@@ -43,10 +43,10 @@ fi
 codesign --force --options runtime --timestamp --sign "$RUBIN_SIGN_IDENTITY" "$OUT/Contents/MacOS/buddy"
 codesign --force --options runtime --timestamp --sign "$RUBIN_SIGN_IDENTITY" "$OUT"
 codesign --verify --deep --strict "$OUT"
-ditto -c -k --keepParent "$OUT" dist/Rick-submit.zip
-xcrun notarytool submit dist/Rick-submit.zip --keychain-profile "$RUBIN_NOTARY_PROFILE" --wait
+ditto -c -k --keepParent "$OUT" dist/Otto-submit.zip
+xcrun notarytool submit dist/Otto-submit.zip --keychain-profile "$RUBIN_NOTARY_PROFILE" --wait
 xcrun stapler staple "$OUT"
 xcrun stapler validate "$OUT"
 spctl --assess --type execute "$OUT"
-ditto -c -k --keepParent "$OUT" dist/Rick.zip
-printf 'Signed and notarized: dist/Rick.zip\n'
+ditto -c -k --keepParent "$OUT" dist/Otto.zip
+printf 'Signed and notarized: dist/Otto.zip\n'

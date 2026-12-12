@@ -119,7 +119,7 @@ namespace Rick
             return 2.5;
         }
 
-        /// A small desktop with a taskbar: Rick where he'd stand, the bubble
+        /// A small desktop with a taskbar: Otto where he'd stand, the bubble
         /// where the live code would put it.
         private static int Scene(string directory, string file, SpriteSet sprites, int[] frame, string outfit,
             int pixel, double dpiScale, string text, bool nearTop)

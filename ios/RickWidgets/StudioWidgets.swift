@@ -152,6 +152,6 @@ struct StudioControl: ControlWidget {
             }
         }
         .displayName("Studio hour")
-        .description("Rick keeps time while you make something.")
+        .description("Otto keeps time while you make something.")
     }
 }

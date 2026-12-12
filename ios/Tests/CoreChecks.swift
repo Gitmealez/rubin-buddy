@@ -156,6 +156,29 @@ _ = studio.startStudio(minutes: 50, at: day("2026-12-08 14:00"), calendar: calen
 check(studio.finishStudio(note: "The bridge", at: day("2026-12-08 14:50")) && studio.madeCount == 1, "what was made goes in")
 check(studio.studioMinutes == 50, "the last length is remembered")
 
+// The idea jar: kept once each, one a day round the jar, picked into today.
+var jar = Life()
+check(jar.suggestion(on: morning, calendar: calendar) == nil, "an empty jar suggests nothing")
+check(jar.addIdea("  Record the hum ", at: morning), "an idea goes in, trimmed")
+check(!jar.addIdea("record the hum", at: morning), "the same idea is kept once")
+check(!jar.addIdea("   ", at: morning), "nothing said, nothing kept")
+_ = jar.addIdea("Paint the door", at: morning)
+let first = jar.suggestion(on: morning, calendar: calendar)
+check(first != nil && first == jar.suggestion(on: day("2026-12-08 17:00"), calendar: calendar), "the same idea all day")
+check(first != jar.suggestion(on: day("2026-12-09 09:00"), calendar: calendar), "another tomorrow")
+_ = jar.setToday("Fix the bike", at: morning, calendar: calendar)
+check(jar.pickIdea(first!.id, at: morning, calendar: calendar), "picked")
+check(jar.intention(on: morning, calendar: calendar)?.text == first!.text, "it's today's one thing")
+check(!jar.ideas.contains(where: { $0.id == first!.id }) && jar.ideas.contains(where: { $0.text == "Fix the bike" }),
+      "it leaves the jar; what it replaced goes in")
+_ = jar.didToday(at: day("2026-12-08 19:00"), calendar: calendar)
+check(!jar.pickIdea(jar.ideas[0].id, at: day("2026-12-08 20:00"), calendar: calendar), "a day already done stays done")
+for n in 0..<(Life.maxIdeas + 5) { _ = jar.addIdea("Idea \(n)", at: morning) }
+check(jar.ideas.count == Life.maxIdeas && jar.ideas.last?.text == "Idea \(Life.maxIdeas + 4)", "the jar keeps the newest hundred")
+check(jar.setMorning(8 * 60 + 30) && !jar.setMorning(8 * 60 + 30) && jar.morningMinutes == 510, "a morning time")
+let jarRound = try! JSONDecoder().decode(Life.self, from: JSONEncoder().encode(jar))
+check(jarRound == jar, "the jar survives the keychain")
+
 // Filing: the app takes what's waiting; the count holds.
 let ids = Set(life.inbox.prefix(2).map(\.id))
 life.filed(ids, total: 2)
@@ -166,4 +189,4 @@ check((try? JSONDecoder().decode(Life.self, from: Data("{}".utf8)))?.madeCount =
 check((try? JSONDecoder().decode(Life.self, from: Data(#"{"archived":7,"future":true}"#.utf8)))?.madeCount == 7,
       "unknown fields are ignored, known ones kept")
 
-print("iPhone core checks passed: \(thoughts.count) lines and \(quotes.count) quotes, a week without repeats, seasons, every pose drawn, \(actions.count) actions, the day's one thing, the room and the studio.")
+print("iPhone core checks passed: \(thoughts.count) lines and \(quotes.count) quotes, a week without repeats, seasons, every pose drawn, \(actions.count) actions, the day's one thing, the room, the studio and the idea jar.")

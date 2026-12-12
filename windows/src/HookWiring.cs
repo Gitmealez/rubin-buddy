@@ -1,8 +1,8 @@
 // rick.exe --hooks add|remove|status [--codex]
 //
-// Merges Rick's entries into %USERPROFILE%\.claude\settings.json (or
+// Merges Otto's entries into %USERPROFILE%\.claude\settings.json (or
 // %USERPROFILE%\.codex\hooks.json), preserving everything else. Idempotent.
-// One backup of the pre-Rick file, written only the first time it changes:
+// One backup of the pre-Otto file, written only the first time it changes:
 // the scariest thing a pet can do is rewrite your agent config.
 //
 // Claude Code entries use exec form (command + args, no shell): Claude Code
@@ -95,7 +95,7 @@ namespace Rick
             }
         }
 
-        /// One hook entry (not a whole group) that Rick wrote. Matched by exact
+        /// One hook entry (not a whole group) that Otto wrote. Matched by exact
         /// shape: a user's own hook that merely mentions rick or rubin-buddy is
         /// never claimed.
         public static bool IsOurs(object entry)
@@ -175,7 +175,7 @@ namespace Rick
                 hook.Set("command", exePath);
                 hook.Set("args", new List<object> { "--hook", evt, provider });
             }
-            // async so Rick is never the reason a hook is slow; rick.exe exits 0
+            // async so Otto is never the reason a hook is slow; rick.exe exits 0
             // unconditionally so he's never why one fails.
             hook.Set("async", true);
             hook.Set("timeout", new JNumber(2));
@@ -248,7 +248,7 @@ namespace Rick
 
                 StringBuilder notes = new StringBuilder();
                 string[] events = provider == "codex" ? CodexEvents : ClaudeEvents;
-                // Also sweep events Rick no longer registers, so an update that
+                // Also sweep events Otto no longer registers, so an update that
                 // drops one doesn't strand an old entry.
                 List<string> sweep = new List<string>(events);
                 foreach (string evt in new List<string>(hooks.Keys))
@@ -310,13 +310,13 @@ namespace Rick
                 notes.Append("  " + (add ? "Wired " : "Removed ") + result.Changed + " hook event(s) in " + path + "\n");
                 if (add)
                 {
-                    notes.Append("\n  Rick now follows " + agent + ". Open a new session to see it.\n");
+                    notes.Append("\n  Otto now follows " + agent + ". Open a new session to see it.\n");
                     if (provider == "codex")
-                        notes.Append("  In Codex, review and trust Rick's hooks via /hooks before they can run.\n");
+                        notes.Append("  In Codex, review and trust Otto's hooks via /hooks before they can run.\n");
                 }
                 else
                 {
-                    notes.Append("\n  Rick no longer follows " + agent + ".\n");
+                    notes.Append("\n  Otto no longer follows " + agent + ".\n");
                 }
                 result.Ok = true;
                 result.Message = notes.ToString().TrimEnd('\n');

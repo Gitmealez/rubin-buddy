@@ -95,7 +95,7 @@ write('1-hero', `
     <img class="sprite" src="${A.idle}" width="286" height="374" alt="">
   </div>
   <div>
-    <h1>Rick</h1>
+    <h1>Otto</h1>
     <p class="tag">An 8-bit buddy who sits on your<br>screen while you work.</p>
     <p class="sub">He watches what Claude Code is doing.<br>Now and then he says something.</p>
     <p class="url mono">rick-buddy.netlify.app</p>

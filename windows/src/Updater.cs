@@ -3,7 +3,7 @@
 // Pinned to one repo and one file over HTTPS. The heavy lifting is in
 // install.ps1, which builds from source and only replaces the running copy
 // once the build succeeds, so a broken commit upstream can't leave you with a
-// Rick that won't start.
+// Otto that won't start.
 
 using System;
 using System.Diagnostics;

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install (or update) the Rick buddy.
+# Install (or update) the Otto buddy.
 #
 #   curl -fsSL https://raw.githubusercontent.com/Gitmealez/rubin-buddy/main/install.sh | sh
 #
@@ -40,7 +40,7 @@ AUTO="${RUBIN_AUTO:-}"
 say() { printf '  %s\n' "$*"; }
 die() { printf '\n  %s\n\n' "$*" >&2; exit 1; }
 
-printf '\n  Rick buddy\n\n'
+printf '\n  Otto buddy\n\n'
 
 # --- requirements -----------------------------------------------------------
 
@@ -200,19 +200,19 @@ else
 fi
 
 if pgrep -x buddy >/dev/null 2>&1; then
-    printf '\n  Rick %s is on your screen, bottom-right.\n' "$VERSION"
+    printf '\n  Otto %s is on your screen, bottom-right.\n' "$VERSION"
 else
     printf '\n  Installed %s, but he did not start. Try: %s/buddy\n' "$VERSION" "$DEST"
 fi
 
 # --- Agent connections ------------------------------------------------------
 if grep -qs 'state.sh.*# rubin-buddy' "$HOME/.codex/hooks.json"; then
-    sh "$DEST/hooks.sh" --codex || say "Could not refresh Rick's Codex hooks. Use Follow Codex in his menu."
+    sh "$DEST/hooks.sh" --codex || say "Could not refresh Otto's Codex hooks. Use Follow Codex in his menu."
 fi
-# Upgrade Rick's already-authorized hooks to the session-aware adapter. Users
+# Upgrade Otto's already-authorized hooks to the session-aware adapter. Users
 # who declined remain disconnected; this never creates a new connection.
 if grep -qs 'state.sh.*# rubin-buddy' "$HOME/.claude/settings.json"; then
-    sh "$DEST/hooks.sh" || say "Could not refresh Rick's hooks. Use Follow Claude Code in his menu."
+    sh "$DEST/hooks.sh" || say "Could not refresh Otto's hooks. Use Follow Claude Code in his menu."
 fi
 # Offer the connection right here, once. This runs under `curl | sh`, where
 # stdin is the script itself — so the answer must come from /dev/tty. Headless
@@ -222,7 +222,7 @@ fi
 if [ -z "$AUTO" ] && [ -d "$HOME/.claude" ] && [ ! -f "$DEST/.hooks-declined" ] \
     && ! grep -qs "rubin-buddy" "$HOME/.claude/settings.json"; then
     if { : < /dev/tty; } 2>/dev/null; then
-        printf '\n  Make Rick follow Claude Code — think, work, nod along with it? [Y/n] ' > /dev/tty
+        printf '\n  Make Otto follow Claude Code — think, work, nod along with it? [Y/n] ' > /dev/tty
         IFS= read -r answer < /dev/tty || answer=""
         case "$answer" in
             [Nn]*)
@@ -241,7 +241,7 @@ fi
 
 cat <<'NEXTEOF'
 
-  Settings live in the menu bar — the small bald silhouette. Size,
+  Settings live in the menu bar — the small silhouette of his head. Size,
   chattiness, "Take a Breath", "Follow Claude Code", and "Bring Him
   Back" if you ever lose him.
 

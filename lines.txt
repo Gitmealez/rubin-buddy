@@ -2,11 +2,11 @@
 # Edited live — he re-reads this file, so changes land without a rebuild.
 #
 # ── On these lines ──────────────────────────────────────────────────────────
-# ORIGINAL phrasings written for the character, not quotations from Rick Rubin,
-# The Creative Act, or any interview — this file presents whatever's in it as
-# the character's own unattributed speech, which is no place for someone else's
-# copyrighted text. They're written from his documented ideas instead; sources
-# are in the README.
+# ORIGINAL phrasings written for the character, not quotations from any book,
+# person, or interview — this file presents whatever's in it as the
+# character's own unattributed speech, which is no place for someone else's
+# copyrighted text. Write from an idea, in your own words; the README has the
+# ideas they're built on.
 #
 # Keep additions SHORT. The bubble wraps at ~190pt, so anything past about 45
 # characters becomes two lines and starts to feel like a lecture.

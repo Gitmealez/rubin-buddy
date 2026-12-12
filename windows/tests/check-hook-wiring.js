@@ -22,7 +22,7 @@ const exePath = path.resolve(exe);
 const ours = (h) => Array.isArray(h.args) && h.args.length === 3 && h.args[0] === '--hook' && /rick\.exe"?$/i.test(h.command) || /# rubin-buddy$/.test(h.command || '');
 
 // A user's own hooks, including one that mentions rubin-buddy and rick.exe
-// but isn't Rick's, sharing a group with nothing of ours yet.
+// but isn't Otto's, sharing a group with nothing of ours yet.
 const userHook = { type: 'command', command: 'echo custom-rubin-buddy rick.exe --hook Stop' };
 const userExec = { type: 'command', command: 'C:\\tools\\rick.exe', args: ['--hook', 'Stop'] };  // wrong shape: not ours
 const original = {
@@ -55,7 +55,7 @@ for (const provider of ['claude', 'codex']) {
   const events = provider === 'codex'
     ? ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop', 'SessionEnd', 'PermissionRequest', 'Interrupt']
     : ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Notification', 'Stop', 'SessionEnd', 'PermissionRequest', 'SubagentStart', 'SubagentStop'];
-  check(provider + ' exactly one Rick entry per event', () => {
+  check(provider + ' exactly one Otto entry per event', () => {
     for (const evt of events) {
       const mine = data.hooks[evt].flatMap(g => g.hooks).filter(ours);
       assert.strictEqual(mine.length, 1, evt);
@@ -111,12 +111,12 @@ check('claude remove also writes .hooks-declined', () => assert.ok(fs.existsSync
 const reAdd = run(path.join(dir, 'claude.json'), ['add']);
 check('add clears declined markers', () => { assert.ok(!fs.existsSync(path.join(dir, '.hooks-declined'))); assert.ok(!fs.existsSync(path.join(dir, '.hooks-claude-declined'))); });
 
-// Fresh file: created, only Rick's hooks.
+// Fresh file: created, only Otto's hooks.
 const fresh = path.join(dir, 'sub', 'fresh.json');
 const r1 = run(fresh, ['add']);
 check('missing file is created on add', () => { assert.strictEqual(r1.code, 0); assert.ok(JSON.parse(fs.readFileSync(fresh, 'utf8')).hooks.Stop); });
 run(fresh, ['remove']);
-check('removing from a Rick-only file leaves {}', () => assert.deepStrictEqual(JSON.parse(fs.readFileSync(fresh, 'utf8')), {}));
+check('removing from an Otto-only file leaves {}', () => assert.deepStrictEqual(JSON.parse(fs.readFileSync(fresh, 'utf8')), {}));
 const missing = path.join(dir, 'nope', 'missing.json');
 const r2 = run(missing, ['remove']);
 check('remove on a missing file creates nothing', () => { assert.strictEqual(r2.code, 0); assert.ok(!fs.existsSync(missing)); });

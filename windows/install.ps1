@@ -1,4 +1,4 @@
-# Install (or update) Rick for Windows.
+# Install (or update) Otto for Windows.
 #
 #   irm https://rick-buddy.netlify.app/install.ps1 | iex
 #
@@ -115,13 +115,13 @@ function Install-Rick {
     }
     function Say-Blocked {
         Write-Host ''
-        Say 'Windows blocked Rick from starting. This PC only runs signed apps'
-        Say '(Smart App Control, or a policy set by whoever manages it), and Rick'
+        Say 'Windows blocked Otto from starting. This PC only runs signed apps'
+        Say '(Smart App Control, or a policy set by whoever manages it), and Otto'
         Say 'is built right here from source, so he is not signed. He is installed,'
         Say 'but Windows will not let him run on this PC for now.'
     }
 
-    # Rick listens for this named event and leaves cleanly (no ghost tray icon).
+    # Otto listens for this named event and leaves cleanly (no ghost tray icon).
     function Stop-Rick {
         $running = @(Get-Process -Name rick -ErrorAction SilentlyContinue | Where-Object {
             try { $_.Path -eq $Exe } catch { $false } })
@@ -145,7 +145,7 @@ function Install-Rick {
     $temp = $null
     try {
         Write-Host ''
-        Write-Host '  Rick buddy'
+        Write-Host '  Otto buddy'
         Write-Host ''
 
         # --- requirements ----------------------------------------------------
@@ -270,7 +270,7 @@ function Install-Rick {
             }
             # Settings > Apps lists him, with a working Uninstall button.
             New-Item -Path $AppsKey -Force | Out-Null
-            Set-ItemProperty -Path $AppsKey -Name 'DisplayName' -Value 'Rick'
+            Set-ItemProperty -Path $AppsKey -Name 'DisplayName' -Value 'Otto'
             Set-ItemProperty -Path $AppsKey -Name 'DisplayVersion' -Value $version
             Set-ItemProperty -Path $AppsKey -Name 'Publisher' -Value 'rubin-buddy'
             Set-ItemProperty -Path $AppsKey -Name 'InstallLocation' -Value $Dest
@@ -292,7 +292,7 @@ function Install-Rick {
                     try { $_.Path -eq $Exe } catch { $false } })
             }
             Write-Host ''
-            if ($started) { Say "Rick $version is on your screen, bottom-right." }
+            if ($started) { Say "Otto $version is on your screen, bottom-right." }
             else { Say "Installed $version, but he did not start. Try: $Exe" }
         }
 
@@ -300,11 +300,11 @@ function Install-Rick {
         # Refresh hooks you already wired (new events, new path). Never wires
         # anything new on its own.
         if ((Invoke-Rick '--hooks status --codex').Code -eq 0) {
-            if ((Invoke-Rick '--hooks add --codex').Code -ne 0) { Say "Couldn't refresh Rick's Codex hooks. Use Follow Codex in his menu." }
+            if ((Invoke-Rick '--hooks add --codex').Code -ne 0) { Say "Couldn't refresh Otto's Codex hooks. Use Follow Codex in his menu." }
         }
         $claudeWired = (Invoke-Rick '--hooks status').Code -eq 0
         if ($claudeWired) {
-            if ((Invoke-Rick '--hooks add').Code -ne 0) { Say "Couldn't refresh Rick's hooks. Use Follow Claude Code in his menu." }
+            if ((Invoke-Rick '--hooks add').Code -ne 0) { Say "Couldn't refresh Otto's hooks. Use Follow Claude Code in his menu." }
         }
         # Offer the connection here, once. Headless runs (the in-app updater,
         # or no console to answer from) skip it; the menu covers them later.
@@ -314,14 +314,14 @@ function Install-Rick {
         if ($interactive -and (Test-Path (Join-Path $env:USERPROFILE '.claude')) -and -not $claudeWired `
                 -and -not (Test-Path (Join-Path $Dest '.hooks-declined'))) {
             Write-Host ''
-            $answer = Read-Host '  Make Rick follow Claude Code? [Y/n]'
+            $answer = Read-Host '  Make Otto follow Claude Code? [Y/n]'
             if ($answer -match '^\s*[Nn]') {
                 New-Item -ItemType File -Force -Path (Join-Path $Dest '.hooks-declined') | Out-Null
-                Say 'Okay. Right-click Rick, then "Follow Claude Code", if you change your mind.'
+                Say 'Okay. Right-click Otto, then "Follow Claude Code", if you change your mind.'
             } else {
                 $wired = Invoke-Rick '--hooks add'
                 if ($wired.Code -eq 0) { Write-Host $wired.Output }
-                else { Say "Couldn't wire the hooks ($($wired.Output)). Right-click Rick, then Follow Claude Code, to try again." }
+                else { Say "Couldn't wire the hooks ($($wired.Output)). Right-click Otto, then Follow Claude Code, to try again." }
             }
         }
 
@@ -332,7 +332,7 @@ function Install-Rick {
             Say 'Bring Him Back if you ever lose him.'
             Write-Host ''
             Say 'He updates himself when a new version lands (tray, Auto-Update to turn'
-            Say 'that off). To remove him: Settings > Apps > Rick, or'
+            Say 'that off). To remove him: Settings > Apps > Otto, or'
             Write-Host ''
             Write-Host ('    powershell -ExecutionPolicy Bypass -File "' + (Join-Path $Dest 'uninstall.ps1') + '"')
             Write-Host ''

@@ -1,4 +1,4 @@
-// The running Rick: his window, the animation engine (same 30 Hz tick, frame
+// The running Otto: his window, the animation engine (same 30 Hz tick, frame
 // holds and shade transitions as the Mac), speech, the tray icon and menu,
 // and following Claude Code / Codex sessions.
 
@@ -45,8 +45,8 @@ namespace Rick
                 catch (Exception e)
                 {
                     Log.Write("could not load frames from " + Paths.FramesDir + ": " + e.Message);
-                    MessageBox.Show("Rick couldn't load his frames from " + Paths.FramesDir + ".\n\n" + e.Message
-                        + "\n\nRun the installer again to repair him.", "Rick", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Otto couldn't load his frames from " + Paths.FramesDir + ".\n\n" + e.Message
+                        + "\n\nRun the installer again to repair him.", "Otto", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return 1;
                 }
                 Buddy buddy = new Buddy(sprites);
@@ -1242,7 +1242,7 @@ namespace Rick
         private void UpdateTooltip()
         {
             if (tray == null) return;
-            string text = "Rick \u00B7 " + SessionTitle();
+            string text = "Otto \u00B7 " + SessionTitle();
             if (helpers > 0) text += helpers == 1 ? " \u00B7 1 helper" : " \u00B7 " + helpers + " helpers";
             if (text.Length > 63) text = text.Substring(0, 62) + "\u2026";  // the tray's hard limit
             if (text == tooltip) return;
@@ -1259,7 +1259,7 @@ namespace Rick
             BuildMenu();
             tray = new NotifyIcon();
             tray.ContextMenu = menu;
-            tray.Text = "Rick";
+            tray.Text = "Otto";
             RefreshTrayIcon();
             tray.MouseClick += delegate(object sender, MouseEventArgs e)
             {
@@ -1406,8 +1406,8 @@ namespace Rick
             menu.MenuItems.Add("-");
             menu.MenuItems.Add(Item("Bring Him Back", delegate { BringBack(); }, false));
             if (File.Exists(Path.Combine(Paths.ExeDir, "uninstall.ps1")))
-                menu.MenuItems.Add(Item("Uninstall Rick\u2026", delegate { Uninstall(); }, false));
-            menu.MenuItems.Add(Item("Quit Rick", delegate { Quit(); }, false));
+                menu.MenuItems.Add(Item("Uninstall Otto\u2026", delegate { Uninstall(); }, false));
+            menu.MenuItems.Add(Item("Quit Otto", delegate { Quit(); }, false));
         }
 
         private void AddOutfit(MenuItem parent, string id, string title, string chosen)
@@ -1504,8 +1504,8 @@ namespace Rick
                 {
                     Say("Almost there. Open /hooks in Codex and trust my hooks, then start a new session.", 9);
                     Tell("One more step in Codex",
-                        "Rick\u2019s hooks are configured. In Codex, open /hooks to review and trust them, then open a new session.\n\n"
-                        + "Rick only keeps session status and the project folder name; he does not save prompts or transcripts.");
+                        "Otto\u2019s hooks are configured. In Codex, open /hooks to review and trust them, then open a new session.\n\n"
+                        + "Otto only keeps session status and the project folder name; he does not save prompts or transcripts.");
                 }
                 else
                 {
@@ -1543,8 +1543,8 @@ namespace Rick
         private void Uninstall()
         {
             string script = Path.Combine(Paths.ExeDir, "uninstall.ps1");
-            if (Tell("Uninstall Rick",
-                    "Remove Rick from this PC?\n\nHis hooks come out of Claude Code and Codex (yours stay), "
+            if (Tell("Uninstall Otto",
+                    "Remove Otto from this PC?\n\nHis hooks come out of Claude Code and Codex (yours stay), "
                     + "he stops starting with Windows, and his folder is deleted.",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;

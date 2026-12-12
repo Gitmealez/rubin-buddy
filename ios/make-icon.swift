@@ -1,4 +1,4 @@
-// Draws the app icon from his real idle frame: paper, and Rick at a whole
+// Draws the app icon from his real idle frame: paper, and Otto at a whole
 // number of pixels per sprite pixel so the art stays crisp.
 //
 //   swift ios/make-icon.swift      (from the repo root; Mac only)

@@ -1,9 +1,9 @@
-# Signing Rick for Windows
+# Signing Otto for Windows
 
 Windows 11's **Smart App Control** (on by default on many new PCs) and
 signed-only app policies refuse to run anything unsigned. `install.ps1`
 builds `rick.exe` on the user's PC, which avoids SmartScreen but produces an
-unsigned program, so on those PCs Rick installs but can't start.
+unsigned program, so on those PCs Otto installs but can't start.
 
 The fix is a signed `rick.exe` for each version. Everything for it is already
 in the repo and switched off:

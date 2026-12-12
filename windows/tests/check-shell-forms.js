@@ -1,4 +1,4 @@
-// Runs Rick's Codex shell-form command through cmd, PowerShell and Git Bash
+// Runs Otto's Codex shell-form command through cmd, PowerShell and Git Bash
 // (the way a hook runner would: piped stdin, hidden window), and the stray
 // no-args launch an old Claude Code would make, and checks the records.
 // usage: node check-shell-forms.js <rick.exe> <tempDir>

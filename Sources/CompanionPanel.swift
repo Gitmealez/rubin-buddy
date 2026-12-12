@@ -190,7 +190,7 @@ final class CompanionPanel: NSViewController {
         let aspect = icon.map { $0.size.height / max(1, $0.size.width) } ?? (38.0 / 26.0)
         poseView.widthAnchor.constraint(equalToConstant: 39).isActive = true
         poseView.heightAnchor.constraint(equalToConstant: 39 * aspect).isActive = true
-        let name = NSTextField(labelWithString: "Rick")
+        let name = NSTextField(labelWithString: "Otto")
         name.font = NSFont(name: "Georgia", size: 25) ?? .systemFont(ofSize: 25)
         versionPill.translatesAutoresizingMaskIntoConstraints = false
         versionPill.tint = Palette.working

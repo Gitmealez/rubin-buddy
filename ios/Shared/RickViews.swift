@@ -73,7 +73,7 @@ struct RickSprite: View {
                 fullColor(Image(uiImage: image).interpolation(.none).resizable())
                     .frame(width: width * points, height: height * points)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .accessibilityLabel("Rick")
+                    .accessibilityLabel("Otto")
             }
         }
     }

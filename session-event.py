@@ -32,7 +32,7 @@ TERM_PROGRAMS = {'Apple_Terminal': 'com.apple.Terminal', 'iTerm.app': 'com.googl
 
 
 def host_app(environ):
-    """The bundle ID of the app this session runs in, so Rick can take you
+    """The bundle ID of the app this session runs in, so Otto can take you
     back to it. macOS hands every process an app launches __CFBundleIdentifier,
     and Claude Code's hooks inherit it. Only the ID is kept: never a title, a
     window, or anything typed."""
@@ -91,7 +91,7 @@ def record(directory, event, payload, timestamp=None, provider='claude', environ
                           'idle': 'Connected', 'ended': 'Session ended'}[phase]
         data = {'id': key, 'project': folder, 'phase': phase, 'detail': detail,
                 'updated': timestamp, 'event': shown_event, 'provider': provider}
-        # Failure bookkeeping, for Rick's reactions: when a command last
+        # Failure bookkeeping, for Otto's reactions: when a command last
         # failed, and when one last worked after failing. Times only.
         fails = previous.get('fails', 0) if isinstance(previous.get('fails'), int) else 0
         for field in ('failedAt', 'recoveredAt'):
@@ -144,7 +144,7 @@ def record(directory, event, payload, timestamp=None, provider='claude', environ
 if __name__ == '__main__':
     try:
         started = time.time()
-        # A malformed or excessively large hook must have no effect on Rick.
+        # A malformed or excessively large hook must have no effect on Otto.
         payload = json.loads(sys.stdin.read(4 * 1024 * 1024))
         record(sys.argv[1], sys.argv[2], payload, started,
                sys.argv[3] if len(sys.argv) > 3 else 'claude')

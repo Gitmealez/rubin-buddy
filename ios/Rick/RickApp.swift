@@ -1,13 +1,15 @@
-// Rick for iPhone: the app. He stands on the page doing what the hour has him
+// Otto for iPhone: the app. He stands on the page doing what the hour has him
 // doing — animated, unlike the widget — with his current line above him.
 // Another thought, keep it, share it as a picture. Below him, the day's one
-// thing; at the top, a studio hour, his room, and the thoughts you kept.
+// thing; at the top, the idea jar, a studio hour, his room, and the thoughts you kept.
 
 import SwiftUI
+import UserNotifications
 import WidgetKit
 
 @main
 struct RickApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = RickModel()
 
     var body: some Scene {
@@ -23,6 +25,48 @@ struct RickApp: App {
     }
 }
 
+/// Set up before anything else, so a notification answered with the app
+/// closed is handled when iOS wakes it for that.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        Mornings.register()
+        UNUserNotificationCenter.current().delegate = NotificationAnswers.shared
+        return true
+    }
+}
+
+/// Answers typed into a notification: the day's one thing in the morning,
+/// the jar's idea taken, or what you made when a studio hour ends.
+final class NotificationAnswers: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = NotificationAnswers()
+    static let lifeChanged = Notification.Name("otto.life")
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
+        async -> UNNotificationPresentationOptions { [.banner, .sound] }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let content = response.notification.request.content
+        let typed = (response as? UNTextInputNotificationResponse)?.userText ?? ""
+        let studio = content.categoryIdentifier == Mornings.studioCategory
+        switch response.actionIdentifier {
+        case Mornings.answerAction where studio:
+            await StudioHour.finish(note: typed)
+        case Mornings.answerAction:
+            SharedLife.update { $0.setToday(typed, at: Date()) }
+        case Mornings.pickAction:
+            if let id = content.userInfo["idea"] as? String { SharedLife.update { $0.pickIdea(id, at: Date()) } }
+        case UNNotificationDefaultActionIdentifier:
+            await MainActor.run { AppRoute.go(studio ? "studio" : "today") }
+        default:
+            break
+        }
+        if let life = SharedLife.load() { await Mornings.plan(life) }
+        WidgetCenter.shared.reloadAllTimelines()
+        await MainActor.run { NotificationCenter.default.post(name: Self.lifeChanged, object: nil) }
+    }
+}
+
 @MainActor
 final class RickModel: ObservableObject {
     @Published private(set) var thought: Thought
@@ -34,6 +78,9 @@ final class RickModel: ObservableObject {
     @Published var sheet: RickSheet?
     /// A widget link asked to name the day's one thing.
     @Published var askingToday = false
+    /// The jar was opened to write a new idea straight away.
+    @Published var catchingIdea = false
+    private var observers: [NSObjectProtocol] = []
 
     /// Another taps, shared with the widgets so both show the same line.
     private var skip: Int
@@ -50,6 +97,20 @@ final class RickModel: ObservableObject {
         life = SharedLife.current
         made = MadeArchive.load()
         syncLife()
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: AppRoute.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.followRoute() }
+        })
+        observers.append(center.addObserver(forName: NotificationAnswers.lifeChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncLife() }
+        })
+        followRoute()
+    }
+
+    /// Where an intent (Catch an idea) or a tapped notification asked to go.
+    func followRoute() {
+        guard let place = AppRoute.take() else { return }
+        open(URL(string: "rick://\(place)")!)
     }
 
     var outfit: String? { Schedule.outfit(on: Date()) }
@@ -111,11 +172,30 @@ final class RickModel: ObservableObject {
     }
 
     private func change(_ edit: (inout Life) -> Bool) {
-        if SharedLife.update(edit) != nil {
+        if let saved = SharedLife.update(edit) {
             syncLife()
             WidgetCenter.shared.reloadAllTimelines()
+            Task { await Mornings.plan(saved) }
         }
     }
+
+    // MARK: The idea jar
+
+    func addIdea(_ text: String) { change { $0.addIdea(text, at: Date()) } }
+    func removeIdea(_ idea: Idea) { change { $0.removeIdea(idea.id) } }
+    func pickIdea(_ idea: Idea) { change { $0.pickIdea(idea.id, at: Date()) } }
+    var suggestion: Idea? { life.intention(on: Date()) == nil ? life.suggestion(on: Date()) : nil }
+
+    /// Each morning's question, at this time (minutes after midnight), or none.
+    func setMorning(_ minutes: Int?) {
+        Task {
+            if minutes != nil, !(await Mornings.allow()) { return }
+            change { $0.setMorning(minutes) }
+        }
+    }
+
+    /// Coming back to the app: the week's morning questions, from the day as it is.
+    func planMornings() { Task { [life] in await Mornings.plan(life) } }
 
     func setToday(_ text: String) { change { $0.setToday(text, at: Date()) } }
 
@@ -183,6 +263,7 @@ final class RickModel: ObservableObject {
         case "today": sheet = nil; askingToday = true; return
         case "studio": sheet = .studio; return
         case "room": sheet = .room; return
+        case "idea": sheet = .ideas; catchingIdea = true; return
         default: break
         }
         guard let text = URLComponents(url: url, resolvingAgainstBaseURL: false)?
@@ -201,7 +282,7 @@ final class RickModel: ObservableObject {
 }
 
 enum RickSheet: String, Identifiable {
-    case kept, room, studio
+    case kept, room, studio, ideas
     var id: String { rawValue }
 }
 
@@ -216,6 +297,10 @@ struct RickScreen: View {
             VStack(spacing: 18) {
                 HStack(spacing: 22) {
                     Spacer()
+                    Button { model.sheet = .ideas } label: {
+                        Image(systemName: "lightbulb")
+                    }
+                    .accessibilityLabel("Idea jar")
                     Button { model.sheet = .studio } label: {
                         Image(systemName: "headphones")
                     }
@@ -223,7 +308,7 @@ struct RickScreen: View {
                     Button { model.sheet = .room } label: {
                         Image(systemName: "sofa")
                     }
-                    .accessibilityLabel("Rick's room")
+                    .accessibilityLabel("Otto's room")
                     Button { model.sheet = .kept } label: {
                         Image(systemName: "bookmark")
                     }
@@ -285,12 +370,15 @@ struct RickScreen: View {
             case .kept: KeptList().environmentObject(model)
             case .room: RoomSheet().environmentObject(model)
             case .studio: StudioSheet().environmentObject(model)
+            case .ideas: IdeasSheet().environmentObject(model)
             }
         }
         .onChange(of: phase) { _, now in
             if now == .active {
                 model.refresh()
                 model.syncLife()
+                model.followRoute()
+                model.planMornings()
                 WidgetCenter.shared.reloadAllTimelines()
             }
         }
@@ -400,7 +488,7 @@ struct Attribution: View {
     }
 }
 
-/// The Mac app's thought picture, for sharing: the line on paper, Rick beside it.
+/// The Mac app's thought picture, for sharing: the line on paper, Otto beside it.
 enum ThoughtCard {
     @MainActor
     static func image(for thought: Thought, outfit: String?) -> Image {

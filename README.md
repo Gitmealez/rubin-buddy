@@ -1,15 +1,14 @@
-# rubin-buddy
+# Otto
 
-An 8-bit desktop buddy — bald dome, shades, enormous beard, all black — who sits
-on top of your windows, reacts to what Claude Code is doing, and occasionally
-says something worth hearing.
+An 8-bit desktop buddy — knit beanie, round glasses, an enormous salt-and-pepper
+beard, a blue sweater — who sits on top of your windows, reacts to what Claude
+Code is doing, and occasionally says something worth hearing.
 
-Rick-Rubin-inspired homage. Not a likeness anyone would mistake for the real
-thing, and the things he says are written for the character, not quoted from him.
+The things he says are written for him, not quoted from anyone.
 
 ![Every frame of every animation](preview.png)
 
-## Rick 2.0
+## Otto 2.0
 
 The biggest step since he first sat down. Same quiet character; a lot more
 aware of the work going on around him, and now on Windows too.
@@ -19,7 +18,7 @@ Claude-orange cap appears beside him for each one, bobbing along on his ground
 line, and leaves when it's done. Four at most, then a small "+3".
 
 **A knock on the glass.** The moment an agent asks for permission, he pushes
-his shades up, knocks on the screen, and says which project is asking:
+his glasses up, knocks on the screen, and says which project is asking:
 "Claude's asking you something in acme-web." Click him and he takes you
 straight to the app that session runs in (Terminal, iTerm, VS Code, the
 Claude app...). One knock per request; a long wait doesn't turn into nagging.
@@ -31,7 +30,7 @@ orange for working, red for needs-you, green for ready. His last thought sits on
 a paper card you can keep or copy as a picture, and Sit with Me, Breathe and
 Quiet are three tiles.
 
-**Rick on Windows.** Windows 10 and 11, one line in PowerShell. Like the Mac, he
+**Otto on Windows.** Windows 10 and 11, one line in PowerShell. Like the Mac, he
 builds on your PC from source, with the C# compiler that ships with Windows, so
 there's no unsigned download to wave past. Tray icon, the same lines, and he
 follows Claude Code. See [windows/README.md](windows/README.md).
@@ -65,7 +64,7 @@ and that's where he stands. `state.sh fling 1400 900` throws him from a script.
 Claude-orange, breathing in and out — even mid-groove, so the music never hides
 that work is happening. A failed command gets a wince and a facepalm; the first
 command that works after failures gets a fist in the air; a long task finishing
-gets the slow nod and a glint off the shades.
+gets the slow nod and a glint off the glasses.
 
 **Moments in the music.** Grooving a while, he presses a headphone cup to his
 ear to hear it properly, puts one finger up at the part that matters, or sways.
@@ -81,7 +80,7 @@ around Christmas, a party hat for New Year's, a beanie the rest of the winter
 — on every pose, jumps included. **Outfit** in the menu picks one for good,
 or none.
 
-**Save a GIF of Rick…** in the menu makes a few seconds of him — the charge,
+**Save a GIF of Otto…** in the menu makes a few seconds of him — the charge,
 the spinning jump, the landing, a fist pump — to share.
 
 ## Headphones, and a window to stand on
@@ -90,7 +89,7 @@ the spinning jump, the landing, a fist pump — to share.
 a YouTube tab, anything. His hands go up, the Claude-orange cups go on, and he
 nods along at about 100 BPM with a note rising off the beat. Claude working or
 finishing doesn't interrupt the groove — the menu bar shows it — but Claude
-*needing* you does: headphones off, shades up. Stop the music and they come off.
+*needing* you does: headphones off, glasses up. Stop the music and they come off.
 
 Spotify and Apple Music announce play and pause to the whole system, so they
 get an instant reaction. Everything else comes from Core Audio's list of which
@@ -109,7 +108,7 @@ headphones on by hand. Off under **Headphones with Music**.
 **He stands on the window you're working in.** Feet on its title bar, a soft
 shadow underneath. Drag the window and he rides along. Switch to another and
 he jumps for it: he sinks low, glows Claude-orange as sparks climb around him,
-trembles, the light catches his shades — and he launches, leaving a burst
+trembles, the light catches his glasses — and he launches, leaving a burst
 behind, tucks and spins through the air, and lands hard in a puff of dust.
 With the headphones on he does it all with them on, and lands still grooving.
 Short distances get a plain hop. Close a window and he goes to whatever's in
@@ -131,20 +130,20 @@ spot you gave him until you choose **Stand on Your Window**.
 **And a glow-up.** He breathes with his feet planted — his whole body used to
 bob, which looked fine floating in a corner and wrong standing on something.
 A contact shadow under every grounded pose, a glint that slides across the
-shades now and then, steam off the tea, and the stretch no longer leaves a
+glasses now and then, steam off the tea, and the stretch no longer leaves a
 spare pair of hands at his hips.
 
 ## A little more useful, just as quiet
 
-Click Rick’s menu bar head to open his companion panel. Right-click the sprite
+Click Otto’s menu bar head to open his companion panel. Right-click the sprite
 for the full settings menu. Keep a thought, copy it as a PNG picture, browse
 saved thoughts, take a breath, or start a quiet 25-minute sit. Thoughts and the
 last spoken line survive restarts. There are no streaks or activity analytics.
-A sit silences unprompted chatter and leaves Rick seated while agent status
+A sit silences unprompted chatter and leaves Otto seated while agent status
 continues to update. It survives restarts until its original deadline. Cancel
 at any time. Updates defer during a sit or guided breath.
 
-Text size is independent of character size. Rick respects macOS Reduce Motion.
+Text size is independent of character size. Otto respects macOS Reduce Motion.
 The optional menu bar status says Working, Needs you, Ready, or Check session;
 idle gestures never change that status. Multiple sessions are listed separately
 in the companion panel. “Clear reviewed completions” acknowledges only finished
@@ -166,10 +165,10 @@ Choose **Settings → Follow Codex**, or run:
 ~/.rubin-buddy/hooks.sh --codex
 ```
 
-This merges Rick’s entries into `~/.codex/hooks.json`, preserves existing hooks,
+This merges Otto’s entries into `~/.codex/hooks.json`, preserves existing hooks,
 and creates a one-time backup. **In Codex, open `/hooks`, review and trust
-Rick’s definitions, then start a new session.** Configuration alone is not proof
-of an active connection. Rick never changes hook trust or bypasses review.
+Otto’s definitions, then start a new session.** Configuration alone is not proof
+of an active connection. Otto never changes hook trust or bypasses review.
 Requires a Codex version supporting lifecycle hooks; this is not an integration
 with ordinary ChatGPT conversations in a browser.
 
@@ -193,9 +192,9 @@ is included: `sh build-mac.sh --unsigned` creates a local inspection bundle,
 not a public download. With a Developer ID Application certificate and an
 existing Keychain notarytool profile, set `RUBIN_SIGN_IDENTITY` and
 `RUBIN_NOTARY_PROFILE`, then run `sh build-mac.sh`. It signs, notarizes,
-staples, and assesses the bundle before producing `dist/Rick.zip`.
+staples, and assesses the bundle before producing `dist/Otto.zip`.
 Standalone bundles use their own preferences and manual website-based updates;
-source-installed Rick retains its existing automatic updates. Do not advertise
+source-installed Otto retains its existing automatic updates. Do not advertise
 an unsigned inspection build as an ordinary consumer download.
 
 ### Checks before release
@@ -214,7 +213,7 @@ CI runs all of this on every branch and pull request (`.github/workflows/ci.yml`
 plus a Windows job that compiles `windows/src` with the built-in C# compiler. The
 render step's PNGs are uploaded as the `rick-render` artifact.
 
-## Rick for iPhone
+## Otto for iPhone
 
 A widget for the home screen and the Lock Screen: one of his lines, a new one
 every hour, and a still of him doing what the hour has him doing — tea in the
@@ -284,7 +283,7 @@ Claude Code session and he'll start reacting:
 | --- | --- |
 | You send a prompt | Both hands on the beard, a Claude-orange spark drifting up |
 | A tool starts | One hand works down the beard — he's in the material |
-| Claude needs you | Pushes his shades up onto his crown and holds your eye |
+| Claude needs you | Pushes his glasses up onto his beanie and holds your eye |
 | Claude finishes | One slow nod, then back to breathing |
 | Claude asks permission | A knock on the glass, and which project; click him to go there |
 | A subagent starts | A little helper appears beside him, until it stops |
@@ -293,7 +292,7 @@ Undo it any time with `~/.rubin-buddy/hooks.sh --remove`.
 
 ## Menu bar
 
-The bald silhouette with the shades. Everything lives there:
+The small silhouette of his head. Everything lives there:
 
 | Item | |
 | --- | --- |
@@ -302,8 +301,8 @@ The bald silhouette with the shades. Everything lives there:
 | Saved Thoughts | Keep lines locally, copy text, or copy a picture to share |
 | Text Size | 13, 15, 18, or 22 pt, independent of sprite size |
 | Follow Codex | Adds Codex hooks; requires review and trust in Codex |
-| Show / Hide Rick | Toggle without quitting |
-| **Bring Him Back** | Drops him bottom-right on the main screen, shades up. The "I've lost him" button. |
+| Show / Hide Otto | Toggle without quitting |
+| **Bring Him Back** | Drops him bottom-right on the main screen, glasses up. The "I've lost him" button. |
 | Stand on Your Window | Stands on the front window and jumps between them |
 | Headphones with Music | Headphones on while music plays, from any app |
 | Size | Tiny · Small · Medium · Large |
@@ -311,13 +310,13 @@ The bald silhouette with the shades. Everything lives there:
 | Quiet for an Hour | One click before a meeting; restores itself. Unlike Silent, it can't be forgotten. |
 | Pose | Play any animation directly |
 | Outfit | Seasonal (the default), none, or one hat for good |
-| Save a GIF of Rick… | A few seconds of him on paper, to share |
+| Save a GIF of Otto… | A few seconds of him on paper, to share |
 | Say Something | A line on demand |
 | Take a Breath | A guided minute — he sits, the bubble paces you |
 | Follow Claude Code | Wires / unwires the hooks — same merge as `hooks.sh` |
 | Start at Login | Writes / removes the launchd agent |
 | Check for Updates · Auto-Update | See below |
-| Quit Rick | |
+| Quit Otto | |
 
 Size, chatter and auto-update persist across restarts.
 
@@ -405,25 +404,16 @@ testing.)
 They're **original phrasings**, not quotations. Pasting someone's copyrighted
 text into a file that then presents it as an unattributed character line isn't a
 thing to ship. But they aren't invented from nothing either — they're written
-from his documented ideas:
+around a handful of ideas about making things:
 
-- reduction over addition — early in his career he credited himself on records
-  as having *reduced* them, not produced them
+- reduction over addition — take away until only what matters is left
 - getting the point across with the least information that still lands
 - removing until the identity of the thing is challenged
 - creativity as noticing rather than inventing
-- taste over technique — he's said plainly he has no technical ability
-- leaving the fewest fingerprints; state what you see and let the artist decide
+- taste over technique
+- leaving the fewest fingerprints; state what you see and let the maker decide
 - stepping away as part of the work, not a break from it
 - beginner's mind, keeping useful mistakes, work that divides over work that bores
-
-**Sources:** [60 Minutes](https://www.cbsnews.com/news/rick-rubin-anderson-cooper-60-minutes-interview-2023-01-15/) ·
-[Conversations with Tyler](https://conversationswithtyler.com/episodes/rick-rubin/) ·
-[The Tim Ferriss Show #649](https://tim.blog/2023/01/16/rick-rubin-2-transcript/) ·
-[On Being](https://onbeing.org/programs/rick-rubin-magic-everyday-mystery-and-getting-creative/) ·
-[Complex](https://www.complex.com/music/a/eric-skelton/rick-rubin-interview-the-creative-act) ·
-[Ten lessons, Ian Sanders](https://www.iansanders.com/blog/ten-lessons-on-the-creative-process-from-rick-rubin) ·
-[Reduce until the identity is challenged](https://blakecrosley.com/blog/design-philosophy-rick-rubin)
 
 ## Something wrong?
 
@@ -446,7 +436,7 @@ the deck and ship to everyone on the next update.
 
 Removes the app, the launch agent, the log, his hooks in
 `~/.claude/settings.json` (only his — the rest of the file is preserved, and
-the pre-Rick original is backed up as `settings.json.rubin-bak`), and his
+the pre-Otto original is backed up as `settings.json.rubin-bak`), and his
 saved preferences.
 
 ---
@@ -527,7 +517,7 @@ RUBIN_DEBUG=1 RUBIN_UPDATE_DELAY=5 ./buddy    # log animation + update decisions
 | `Sources/Render.swift` | `RUBIN_RENDER`: panels, frames and a scene to PNG, for review and CI. |
 | `Sources/main.swift` | Entry point: arguments, environment knobs, launch. |
 | `Buddy.swift` | Generated by `build-site.js`: `Sources/` as one file, for installers from before 2.0 that compile `Buddy.swift`. Never edit it. |
-| `windows/` | Rick for Windows: C# sources, `install.ps1`, `uninstall.ps1`. |
+| `windows/` | Otto for Windows: C# sources, `install.ps1`, `uninstall.ps1`. |
 | `install.sh` | The one-liner. Also the updater — it's idempotent. |
 | `update.sh` · `hooks.sh` | Thin wrappers around the above. |
 | `state.sh` | Legacy script commands and session event entrypoint. |
@@ -564,8 +554,8 @@ on your Mac. Anything you can script can speak through him.
 Reacting to Claude Code turned out to be the smaller half of looking alive —
 between turns he sat in a two-frame bob for minutes, which is most of what
 anyone actually saw. So idleness has a life of its own now: he strokes the beard, sits
-with a thought, pushes his shades up and looks around, glances about the room,
-adjusts his shades, catches the light on them, stretches, or takes a slow sip
+with a thought, pushes his glasses up and looks around, glances about the room,
+adjusts his glasses, catches the light on them, stretches, or takes a slow sip
 of tea — never the same gesture twice running. Coming to rest after work invites a gesture within
 seconds; deeper quiet spaces them out to every half-minute or so. A real Claude Code event
 cancels any fidget instantly and pushes the next one out, so fidgets only ever
@@ -610,13 +600,13 @@ that never goes quiet simply gets none.
 And if you catch a bubble vanishing and wonder what it was, the
 menu shows `He said: "…"` — click it to copy the line.
 
-### Shade transitions
+### Glasses transitions
 
-Each animation declares where the shades end up (`shades: 'up' | 'down'`), and
+Each animation declares where the glasses end up (`shades: 'up' | 'down'`), and
 two are marked `transition: true` with a `from`: `glasses` (down→up) and
-`unglasses` (up→down). Request an animation whose shade position doesn't match
+`unglasses` (up→down). Request an animation whose glasses position doesn't match
 where they are, and the player inserts the matching gesture first and queues your
-request behind it — so he never hard-cuts from bare-eyed to shaded. Requesting a
+request behind it — so he never hard-cuts between glasses on and glasses up. Requesting a
 transition that's already satisfied skips to where it would have landed instead of
 bouncing. There are no hardcoded transitions in the Swift; it all comes from the
 manifest.
@@ -643,7 +633,7 @@ choice for that run.
 ## Drawing him
 
 Rows live in `sprite.js` as strings of palette characters (`k` outline, `s` skin,
-`w` beard, `b` tee, `l` lens…). `buildRows()` asserts every row is exactly 24
+`w` beard, `b` sweater, `l` lens…). `buildRows()` asserts every row is exactly 24
 characters and every character is a known colour, so a miscounted run fails the
 build instead of quietly shearing the sprite. Rows are assembled from
 `c('w', 14)`-style runs rather than typed out literally, for the same reason.
@@ -651,19 +641,19 @@ This caught three real mistakes while drawing him.
 
 Constraints worth keeping if you redraw him:
 
-1. **Beard over dome, heavily.** 4 rows of scalp against 16 rows of beard. Even
+1. **Beard over head, heavily.** 4 rows of scalp against 16 rows of beard. Even
    proportions read as a garden gnome.
 2. **Don't let the beard taper cleanly from the shoulders** — a perfect triangle
-   turns the black tee into tuxedo lapels.
+   turns the sweater into tuxedo lapels.
 3. **Arms one shade lighter than the torso** (`n` vs `b`), or hands read as tan
    squares floating beside him.
 4. **A hand on the beard needs its arm.** A bare 2×2 skin block on all that white
    is a smudge; the dark sleeve running back to the shoulder is what actually
    reads. See `strokePatch()`.
-5. **Head rows 4–8 share a 12px interior**, which is what lets the shades slide up
+5. **Head rows 4–8 share a 12px interior**, which is what lets the glasses slide up
    the face with no special-casing. Row 3 is only 10 wide, so the crown has its
    own narrower band — and mixing the two widths is what makes the pushed-up
-   shades read as tilted rather than flat.
+   glasses read as tilted rather than flat.
 
 Two more since he started standing on windows: **every grounded pose keeps
 its base on row 30** (standing feet and the seated base alike — the app puts
@@ -678,7 +668,7 @@ Above his head, every frame gets four empty rows of **headroom** (`HEADROOM`;
 `headroom` in the manifest counts it with the rim's pad). Marks drawn up there —
 the Z's, the "!", a frustration cross — are given as `marks` with negative
 rows. Seasonal hats (`OUTFITS`) are composed per frame by finding the top of his
-dome (the first run of six outline pixels), so any new pose wears them for free;
+head (the first run of six outline pixels), so any new pose wears them for free;
 spinning frames are dressed before they're turned. Each dressed frame is its
 own `name-i~outfit.png`, listed under `outfits` in the manifest. The walk is a
 separate profile drawing (`PROFILE_TOP` and `STRIDE`), facing right — the app
@@ -686,8 +676,9 @@ mirrors it.
 
 ### The rim light
 
-His tee is `#1f1c1c` and his outline `#17120f`, which on a dark desktop left only
-the beard, face and hands reading — the body dissolved into the wallpaper.
+His sweater is a dark denim blue (`#3b5670`) and his outline `#17120f`, so on a
+dark desktop the body can dissolve into the wallpaper, leaving only the beard,
+face and hands reading.
 `withRim()` pads the grid by a pixel, then lights every transparent pixel
 touching the silhouette.
 
@@ -695,7 +686,7 @@ touching the silhouette.
   him off the background; against a light one it all but disappears. An opaque rim
   looks fine on dark and like a sticker outline on white.
 - **8-connected, not 4.** Orthogonal-only leaves gaps on exactly the sloped edges
-  — the beard taper, the dome — that most need separating.
+  — the beard taper, the beanie — that most need separating.
 
 It's applied in `build.js` as a post-process, so every animation gets it for free
 and no row strings have to account for the extra pixel.

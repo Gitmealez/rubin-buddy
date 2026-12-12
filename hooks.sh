@@ -1,5 +1,5 @@
 #!/bin/sh
-# Wire Rick to Claude Code, so he reacts to what it's doing.
+# Wire Otto to Claude Code, so he reacts to what it's doing.
 #
 #   ~/.rubin-buddy/hooks.sh          add the hooks
 #   ~/.rubin-buddy/hooks.sh --remove take them out again
@@ -38,7 +38,7 @@ import json, sys, os, shlex
 
 settings_path, state_sh, mode, provider = sys.argv[1:5]
 
-# What Rick does for each Claude Code event.
+# What Otto does for each Claude Code event.
 MAPPING = {
     "SessionStart":     "idle",
     "UserPromptSubmit": "think",
@@ -118,7 +118,7 @@ for event, state in MAPPING.items():
         kept.append({
             "hooks": [{
                 "type": "command",
-                # async so Rick is never the reason a hook is slow, and the
+                # async so Otto is never the reason a hook is slow, and the
                 # script exits 0 unconditionally so he's never why one fails.
                 "command": f'{shlex.quote(state_sh)} event {event} {provider}  # {marker}',
                 "async": True,
@@ -137,7 +137,7 @@ for event, state in MAPPING.items():
 if not hooks:
     settings.pop("hooks", None)
 
-# One backup of the pre-Rick state, written only the first time we ever touch
+# One backup of the pre-Otto state, written only the first time we ever touch
 # this file — the scariest thing a pet can do is rewrite your agent config.
 backup = settings_path + ".rubin-bak"
 if changed and not os.path.exists(backup):
@@ -159,12 +159,12 @@ if [ "$MODE" = "--remove" ]; then
     # Removing by hand is also a "no" — future installers must not re-ask.
     touch "$MARKERS/.hooks-$PROVIDER-declined" 2>/dev/null || true
     [ "$PROVIDER" != "claude" ] || touch "$MARKERS/.hooks-declined" 2>/dev/null || true
-    printf '\n  Rick no longer follows %s.\n\n' "$PROVIDER"
+    printf '\n  Otto no longer follows %s.\n\n' "$PROVIDER"
 else
     rm -f "$MARKERS/.hooks-$PROVIDER-declined" 2>/dev/null || true
     [ "$PROVIDER" != "claude" ] || rm -f "$MARKERS/.hooks-declined" 2>/dev/null || true
-    printf '\n  Rick now follows %s. Open a new session to see it.\n\n' "$PROVIDER"
+    printf '\n  Otto now follows %s. Open a new session to see it.\n\n' "$PROVIDER"
     if [ "$PROVIDER" = "codex" ]; then
-        printf '  In Codex, review and trust Rick’s hooks via /hooks before they can run.\n'
+        printf '  In Codex, review and trust Otto’s hooks via /hooks before they can run.\n'
     fi
 fi

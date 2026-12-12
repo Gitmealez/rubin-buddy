@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build Rick for iPhone and install him on your phone, signed with your own
+# Build Otto for iPhone and install him on your phone, signed with your own
 # Apple ID. A free Apple ID's installs expire 7 days after they're made, so
 # run it again within the week — or let the daily job do it:
 #
@@ -25,7 +25,7 @@ fail() {
     say "FAILED: $*"
     # Make it visible: a Mac notification. The app on the phone also shows
     # its install's expiry date, in red once it's close.
-    osascript -e "display notification \"$*\" with title \"Rick for iPhone\" subtitle \"Reinstall failed\"" 2>/dev/null || true
+    osascript -e "display notification \"$*\" with title \"Otto for iPhone\" subtitle \"Reinstall failed\"" 2>/dev/null || true
     exit 1
 }
 

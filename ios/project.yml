@@ -58,7 +58,7 @@ targets:
     info:
       path: Rick/Info.plist
       properties:
-        CFBundleDisplayName: Rick
+        CFBundleDisplayName: Otto
         RickKeychainGroup: $(AppIdentifierPrefix)$(RICK_BUNDLE_PREFIX).rick.shared
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -102,7 +102,7 @@ targets:
     info:
       path: RickWidgets/Info.plist
       properties:
-        CFBundleDisplayName: Rick
+        CFBundleDisplayName: Otto
         RickKeychainGroup: $(AppIdentifierPrefix)$(RICK_BUNDLE_PREFIX).rick.shared
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

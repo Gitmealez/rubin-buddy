@@ -42,7 +42,7 @@ struct RoomSheet: View {
                     }
                 }
             }
-            .navigationTitle("Rick's room")
+            .navigationTitle("Otto's room")
             .toolbar { Button("Done") { dismiss() } }
         }
     }

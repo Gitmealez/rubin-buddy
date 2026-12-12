@@ -5,7 +5,7 @@ name: Signed Windows build
 # version. install.ps1 uses it when the checksum matches and the signature is
 # valid and from the publisher in windows/signing.json; otherwise it builds
 # from source as before. Smart App Control only runs signed apps, so this is
-# what lets Rick run on PCs that have it on.
+# what lets Otto run on PCs that have it on.
 #
 # Runs after every release (called by release.yml), or by hand for any ref.
 # Does nothing until signing is set up: see windows/SIGNING.md.
@@ -97,8 +97,8 @@ jobs:
           $tag = "v$env:VERSION"
           gh release view $tag --json tagName *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --target (git rev-parse HEAD) --title "Rick $env:VERSION" `
-              --notes "Rick $env:VERSION. Installs and updates on Windows use the signed rick.exe attached here."
+            gh release create $tag --target (git rev-parse HEAD) --title "Otto $env:VERSION" `
+              --notes "Otto $env:VERSION. Installs and updates on Windows use the signed rick.exe attached here."
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           gh release upload $tag dist/rick.exe dist/rick.exe.sha256 --clobber

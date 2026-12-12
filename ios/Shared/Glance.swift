@@ -17,6 +17,10 @@ struct Glance: Hashable {
     var roomCount: Int
     /// He's saying something about your day instead of his line: Another has nothing to change.
     var replaced: Bool
+    /// Nothing named yet today: the jar's idea for the day, if there's anything in the jar.
+    var suggestion: Idea? = nil
+    /// When the studio hour that's on began, for the Lock Screen's ring.
+    var studioStart: Date? = nil
 
     static func make(_ base: Moment, life: Life, calendar: Calendar = .current) -> Glance {
         let date = base.date
@@ -46,10 +50,12 @@ struct Glance: Hashable {
             default: return false
             }
         }()
-        let markable = moment == base && !stripShown && studio == nil
+        // Your own idea from the jar comes before one of his lines to go and do.
+        let suggestion = phase == .prompt && studio == nil ? life.suggestion(on: date, calendar: calendar) : nil
+        let markable = moment == base && !stripShown && studio == nil && suggestion == nil
             && RickArt.actions.contains(base.thought.text) && !life.didLine(base.thought.text, on: date, calendar: calendar)
         return Glance(moment: moment, phase: phase, studio: studio, markable: markable, roomCount: life.madeCount,
-                      replaced: moment != base)
+                      replaced: moment != base, suggestion: suggestion, studioStart: studio == nil ? nil : life.studio?.start)
     }
 
     /// Where tapping the widget goes: the studio while an hour is on, else the line.
@@ -82,6 +88,33 @@ struct TodayStrip: View {
 
     @ViewBuilder private var content: some View {
         switch glance.phase {
+        case .prompt where !glance.markable && glance.suggestion != nil:
+            // Nothing named, and an idea in the jar: offer it. The words open
+            // the app to name something else instead.
+            let idea = glance.suggestion!
+            HStack(spacing: 8) {
+                Image(systemName: "lightbulb")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(accent)
+                Link(destination: URL(string: "rick://today")!) {
+                    Text(idea.text)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(ink)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Button(intent: PickIdea(idea.id)) {
+                    Text("Today")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(accent)
+                        .padding(.horizontal, 10)
+                        .frame(height: 30)
+                        .background(Capsule().strokeBorder(accent, lineWidth: 1.2))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Make \(idea.text) today's one thing")
+            }
         case .prompt where !glance.markable:
             Link(destination: URL(string: "rick://today")!) {
                 HStack(spacing: 4) {

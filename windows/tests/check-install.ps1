@@ -91,11 +91,11 @@ $env:RUBIN_SOURCE = $Source
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $home2 'uninstall.ps1')
 Check 'install folder removed' (-not (Test-Path $home2))
 $s = Get-Content $settings -Raw | ConvertFrom-Json
-Check 'Rick hooks removed, user hook kept' ((Get-Content $settings -Raw) -notmatch 'rick\.exe' -and @($s.hooks.Stop | ForEach-Object { $_.hooks } | Where-Object { $_.command -eq 'echo mine' }).Count -eq 1)
+Check 'Otto hooks removed, user hook kept' ((Get-Content $settings -Raw) -notmatch 'rick\.exe' -and @($s.hooks.Stop | ForEach-Object { $_.hooks } | Where-Object { $_.command -eq 'echo mine' }).Count -eq 1)
 $runAfter = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Rick -ErrorAction SilentlyContinue)
 Check 'real Run key untouched' ([string]$runBefore.Rick -eq [string]$runAfter.Rick)
 Check 'real Apps entry untouched' ($appsBefore -eq (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Rick'))
-# Only copies started from this test's folders: a real Rick on this PC is fine.
+# Only copies started from this test's folders: a real Otto on this PC is fine.
 $leftovers = @(Get-Process rick -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -like ($Work + '*') } catch { $false } })
 Check 'no rick.exe left running' ($leftovers.Count -eq 0)
 if ($fails) { Write-Output "$fails FAILED"; exit 1 }

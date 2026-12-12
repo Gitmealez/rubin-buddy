@@ -1,7 +1,7 @@
 // A small strict JSON reader/writer.
 //
 // Why not JavaScriptSerializer: settings.json belongs to the user, and a merge
-// must hand back exactly what it was given apart from Rick's own entries. This
+// must hand back exactly what it was given apart from Otto's own entries. This
 // keeps key order, keeps every number's original spelling, and writes the
 // two-space layout Python's json.dump(indent=2) uses. It also loads nothing
 // beyond mscorlib, which keeps `rick.exe --hook` quick to start.

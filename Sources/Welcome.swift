@@ -29,8 +29,8 @@ final class WelcomePanel: NSViewController {
          "When an agent asks permission he knocks and says which project. Click him to go straight there."),
         ("chart.bar.xaxis", "Every session at a glance",
          "A new companion panel with a timeline of the last hour for each session."),
-        ("pc", "Rick on Windows",
-         "Same Rick, same lines, now on Windows 10 and 11 too."),
+        ("pc", "Otto on Windows",
+         "Same Otto, same lines, now on Windows 10 and 11 too."),
         ("sparkles", "Beta updates, if you like",
          "Get new things a little early. In Settings, whenever you want."),
     ]
@@ -65,7 +65,7 @@ final class WelcomePanel: NSViewController {
         let aspect = icon.map { $0.size.height / max(1, $0.size.width) } ?? (38.0 / 26.0)
         sprite.widthAnchor.constraint(equalToConstant: 52).isActive = true
         sprite.heightAnchor.constraint(equalToConstant: 52 * aspect).isActive = true
-        let title = NSTextField(labelWithString: returning ? "Rick 2.0" : "Hello. I’m Rick.")
+        let title = NSTextField(labelWithString: returning ? "Otto 2.0" : "Hello. I’m Otto.")
         title.font = NSFont(name: "Georgia", size: 28) ?? .systemFont(ofSize: 28)
         let subtitle = NSTextField(wrappingLabelWithString: returning
             ? "A little more company. Here’s what’s new."

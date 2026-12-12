@@ -20,7 +20,7 @@ namespace Rick
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
-            Text = "Rick";
+            Text = "Otto";
         }
 
         protected override CreateParams CreateParams

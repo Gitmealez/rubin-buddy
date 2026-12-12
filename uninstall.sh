@@ -1,5 +1,5 @@
 #!/bin/sh
-# Remove Rick completely: the app, the launch agent, the log, his hooks in
+# Remove Otto completely: the app, the launch agent, the log, his hooks in
 # ~/.claude/settings.json (only his — everything else in there is preserved),
 # and his saved preferences. Nothing else on the machine was ever touched.
 set -u
@@ -7,7 +7,7 @@ set -u
 DEST="$HOME/.rubin-buddy"
 LABEL="co.desklify.rubinbuddy"
 
-printf '\n  Removing Rick...\n'
+printf '\n  Removing Otto...\n'
 
 # His Claude Code hooks, if wired (kept for last-run before we delete hooks.sh).
 if grep -qs "rubin-buddy" "$HOME/.claude/settings.json" 2>/dev/null \

@@ -1,5 +1,5 @@
 param([switch]$Pause)
-# Remove Rick completely: his hooks in Claude Code and Codex (only his;
+# Remove Otto completely: his hooks in Claude Code and Codex (only his;
 # everything else in those files stays), Start with Windows, his Settings >
 # Apps entry, and his folder, which holds the app, his preferences and the
 # session records. Nothing else on the PC was ever touched.
@@ -33,7 +33,7 @@ function Uninstall-Rick([bool]$PauseAtEnd) {
     }
 
     Write-Host ''
-    Say 'Removing Rick...'
+    Say 'Removing Otto...'
     Set-Location -Path ([IO.Path]::GetTempPath())  # never stand in the folder being deleted
 
     # His hooks first, while rick.exe is still here to take them out.
@@ -85,7 +85,7 @@ function Uninstall-Rick([bool]$PauseAtEnd) {
     if (-not (Test-Path $Dest)) {
         # Nothing left to delete.
     } elseif (-not $looksLikeRick) {
-        Say "$Dest doesn't look like Rick's folder, so it was left alone."
+        Say "$Dest doesn't look like Otto's folder, so it was left alone."
     } else {
         for ($i = 0; $i -lt 10 -and (Test-Path $Dest); $i++) {
             Remove-Item -Recurse -Force -Path $Dest -ErrorAction SilentlyContinue

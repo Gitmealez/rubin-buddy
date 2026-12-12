@@ -79,6 +79,7 @@ enum StudioHour {
         guard status == .authorized || status == .provisional else { return }
         let content = UNMutableNotificationContent()
         content.title = "Time."
+        content.categoryIdentifier = Mornings.studioCategory
         content.body = thing.map { "What did you make for \u{201C}\($0)\u{201D}?" } ?? "What did you make?"
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)

@@ -1,4 +1,4 @@
-// Rick: an 8-bit, Rick-Rubin-inspired desktop buddy.
+// Otto: an 8-bit desktop buddy.
 //
 // A borderless, transparent, always-on-top window that sits on the desktop,
 // reacts to what Claude Code is doing, and occasionally says something. Lives in
@@ -17,7 +17,7 @@ import Darwin
 import ImageIO
 import UniformTypeIdentifiers
 
-// A separate suite lets integration checks run without touching a user's Rick.
+// A separate suite lets integration checks run without touching a user's Otto.
 let appDirectory = Bundle.main.bundleURL.pathExtension == "app"
     ? (Bundle.main.resourceURL ?? Bundle.main.bundleURL) : Bundle.main.bundleURL
 

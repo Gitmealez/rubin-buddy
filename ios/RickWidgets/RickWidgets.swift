@@ -1,4 +1,4 @@
-// Rick on the home screen, the Lock Screen and the nightstand.
+// Otto on the home screen, the Lock Screen and the nightstand.
 //
 // A widget is a series of snapshots, not an animation: each one is a line
 // and a still of him, worked out a day ahead — a new line every hour (his own,
@@ -62,7 +62,7 @@ struct RickProvider: TimelineProvider {
 /// Tapped on the widget: the next line, now and for the rest of the day.
 struct AnotherThought: AppIntent {
     static var title: LocalizedStringResource = "Another thought"
-    static var description = IntentDescription("Rick says something else.")
+    static var description = IntentDescription("Otto says something else.")
 
     func perform() async throws -> some IntentResult {
         _ = SharedSkip.advance()
@@ -83,6 +83,16 @@ struct RickWidgetView: View {
     private var accented: Bool { rendering == .accented }
     private var moment: Moment { entry.glance.moment }
 
+    /// On the Lock Screen a tap goes to the day's one thing when that's what it shows.
+    private var link: URL {
+        let lock = family == .accessoryRectangular || family == .accessoryInline
+        guard lock, entry.glance.studio == nil else { return entry.glance.link }
+        switch entry.glance.phase {
+        case .prompt, .pending, .ask: return URL(string: "rick://today")!
+        default: return entry.glance.link
+        }
+    }
+
     /// StandBy: the phone charging on its side, the background gone.
     private var nightstand: Bool { family == .systemSmall && !showsBackground && !accented }
 
@@ -92,7 +102,7 @@ struct RickWidgetView: View {
 
     var body: some View {
         content
-            .widgetURL(entry.glance.link)
+            .widgetURL(link)
             .containerBackground(for: .widget) {
                 if family == .systemMedium {
                     Sky.gradient(at: moment.date)
@@ -137,7 +147,11 @@ struct RickWidgetView: View {
         case .accessoryRectangular:
             rectangular
         case .accessoryInline:
-            if let who = moment.thought.author {
+            if entry.glance.studio == nil, case .pending(let thing) = entry.glance.phase {
+                Text("Today: \(thing)")
+            } else if entry.glance.studio == nil, case .done(let thing) = entry.glance.phase {
+                Text("\(Image(systemName: "checkmark.circle")) \(thing)")
+            } else if let who = moment.thought.author {
                 Text("\(who): \(moment.thought.text)")
             } else {
                 Text(moment.thought.text)
@@ -205,6 +219,27 @@ struct RickWidgetView: View {
                 Text(timerInterval: entry.date...max(entry.date, end), countsDown: true)
                     .font(.system(size: 22, weight: .semibold).monospacedDigit())
                 if let thing { Text(thing).font(.caption).lineLimit(1) }
+            case (_, .prompt) where entry.glance.suggestion != nil:
+                Label("From your jar", systemImage: "lightbulb")
+                    .font(.caption2.weight(.semibold))
+                    .widgetAccentable()
+                Text(entry.glance.suggestion!.text)
+                    .font(.custom("Georgia", size: 15, relativeTo: .body))
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.7)
+            case (_, .prompt):
+                Text("Today").font(.caption2.weight(.semibold)).widgetAccentable()
+                Text("What's your one thing?")
+                    .font(.custom("Georgia", size: 15, relativeTo: .body))
+                    .lineLimit(2)
+            case (_, .done(let thing)):
+                Label("Done today", systemImage: "checkmark.circle.fill")
+                    .font(.caption2.weight(.semibold))
+                    .widgetAccentable()
+                Text(thing)
+                    .font(.custom("Georgia", size: 15, relativeTo: .body))
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.7)
             case (_, .pending(let thing)), (_, .ask(let thing)):
                 Text("Today").font(.caption2.weight(.semibold)).widgetAccentable()
                 Text(thing)
@@ -212,7 +247,7 @@ struct RickWidgetView: View {
                     .lineLimit(3)
                     .minimumScaleFactor(0.7)
             default:
-                Text(moment.thought.author ?? "Rick")
+                Text(moment.thought.author ?? "Otto")
                     .font(.caption2.weight(.semibold))
                     .widgetAccentable()
                 Text(moment.thought.text)
@@ -274,7 +309,7 @@ struct RickWidget: Widget {
         StaticConfiguration(kind: "RickWidget", provider: RickProvider()) { entry in
             RickWidgetView(entry: entry)
         }
-        .configurationDisplayName("Rick")
+        .configurationDisplayName("Otto")
         .description("A thought every hour, your one thing for the day, and his room filling up with what you make.")
         .contentMarginsDisabled()  // the medium widget runs edge to edge; the rest pad themselves
         .supportedFamilies([
@@ -288,7 +323,10 @@ struct RickWidget: Widget {
 struct RickWidgets: WidgetBundle {
     var body: some Widget {
         RickWidget()
+        StudioLockWidget()
+        IdeaLockWidget()
         StudioActivity()
         StudioControl()
+        IdeaControl()
     }
 }

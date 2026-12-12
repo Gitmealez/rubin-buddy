@@ -1,4 +1,4 @@
-# Those of Rick's lines you can go and do today. When one is on the widget,
+# Those of Otto's lines you can go and do today. When one is on the widget,
 # it gets a Did it button, and doing it puts one more thing in his room.
 # One per line, word for word as in ../lines.txt (ios/check-core.sh checks).
 

@@ -1,4 +1,4 @@
-// Rick for iPhone: what you do with the day, not just what he says about it.
+// Otto for iPhone: what you do with the day, not just what he says about it.
 //
 // One thing today: you name it in the morning, the widget keeps it in front
 // of you, and in the evening it asks whether you did it. A Did it — on that,
@@ -24,6 +24,19 @@ struct Made: Codable, Hashable, Identifiable {
         self.date = date
         self.note = note
         self.kind = kind
+    }
+}
+
+/// An idea for another day, kept in the jar until it becomes a day's one thing.
+struct Idea: Codable, Hashable, Identifiable {
+    var id: String
+    var date: Date
+    var text: String
+
+    init(text: String, date: Date) {
+        id = UUID().uuidString
+        self.text = text
+        self.date = date
     }
 }
 
@@ -78,6 +91,11 @@ struct Life: Codable, Equatable {
     /// The lines marked done today, as "day|line".
     var doneLines: [String] = []
     var studioMinutes: Int = 25
+    /// The idea jar, oldest first.
+    var ideas: [Idea] = []
+    /// When to ask each morning for the day's one thing, in minutes after
+    /// midnight; nil: don't ask.
+    var morningMinutes: Int?
 
     /// The evening question starts at six; the night is quiet from eleven to five.
     static let eveningHour = 18
@@ -87,6 +105,8 @@ struct Life: Codable, Equatable {
     static let reactionMinutes = 20
     /// After this long unanswered, an ended studio hour stops asking.
     static let studioAskHours = 2
+    /// The jar keeps the newest hundred.
+    static let maxIdeas = 100
 
     init() {}
 
@@ -99,6 +119,8 @@ struct Life: Codable, Equatable {
         studio = try? c.decodeIfPresent(Studio.self, forKey: .studio)
         doneLines = (try? c.decodeIfPresent([String].self, forKey: .doneLines)) ?? []
         studioMinutes = (try? c.decodeIfPresent(Int.self, forKey: .studioMinutes)) ?? 25
+        ideas = (try? c.decodeIfPresent([Idea].self, forKey: .ideas)) ?? []
+        morningMinutes = try? c.decodeIfPresent(Int.self, forKey: .morningMinutes)
     }
 
     /// Everything in the room: what the app has filed plus what's waiting.
@@ -210,6 +232,53 @@ struct Life: Codable, Equatable {
             inbox.append(Made(date: date, note: words, kind: .studio))
             reaction = Reaction(date: date, kind: .did)
         }
+        return true
+    }
+
+    // MARK: The idea jar
+
+    /// Into the jar. The same idea twice is kept once.
+    mutating func addIdea(_ text: String, at date: Date) -> Bool {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty,
+              !ideas.contains(where: { $0.text.caseInsensitiveCompare(words) == .orderedSame })
+        else { return false }
+        ideas.append(Idea(text: words, date: date))
+        if ideas.count > Self.maxIdeas { ideas.removeFirst(ideas.count - Self.maxIdeas) }
+        return true
+    }
+
+    mutating func removeIdea(_ id: String) -> Bool {
+        let before = ideas.count
+        ideas.removeAll { $0.id == id }
+        return ideas.count != before
+    }
+
+    /// The jar's idea for a day: the same one all day, a different one the
+    /// next, round the whole jar.
+    func suggestion(on date: Date, calendar: Calendar = .current) -> Idea? {
+        guard !ideas.isEmpty else { return nil }
+        let ordinal = calendar.ordinality(of: .day, in: .era, for: date) ?? 0
+        return ideas[ordinal % ideas.count]
+    }
+
+    /// An idea from the jar becomes today's one thing and leaves the jar. One
+    /// already named and not done goes back in the jar in its place; a day
+    /// already done or let go stays as it is.
+    mutating func pickIdea(_ id: String, at date: Date, calendar: Calendar = .current) -> Bool {
+        guard let idea = ideas.first(where: { $0.id == id }) else { return false }
+        let current = intention(on: date, calendar: calendar)
+        guard current?.outcome == nil else { return false }
+        ideas.removeAll { $0.id == id }
+        if let current { _ = addIdea(current.text, at: date) }
+        _ = setToday(idea.text, at: date, calendar: calendar)
+        return true
+    }
+
+    mutating func setMorning(_ minutes: Int?) -> Bool {
+        let value = minutes.map { min(max($0, 0), 24 * 60 - 1) }
+        guard value != morningMinutes else { return false }
+        morningMinutes = value
         return true
     }
 

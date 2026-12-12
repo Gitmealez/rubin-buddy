@@ -1,6 +1,6 @@
 ---
 name: Suggest a line
-about: Something Rick should say. Short, original, in his voice.
+about: Something Otto should say. Short, original, in his voice.
 title: "Line: "
 labels: lines
 ---
@@ -21,5 +21,5 @@ labels: lines
 
 Two ground rules, so it can ship:
 
-- **Original phrasing only.** Not a quote from Rick Rubin, *The Creative Act*, or an interview — he speaks these as his own, and someone else's words have no place there. Write it from the idea, in your words.
+- **Original phrasing only.** Not a quote from a book, a person or an interview — he speaks these as his own, and someone else's words have no place there. Write it from the idea, in your words.
 - **Short.** One thought, said plainly. If it needs a second sentence, it's two lines.

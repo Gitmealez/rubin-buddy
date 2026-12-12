@@ -1,4 +1,4 @@
-// Rick-Rubin-inspired 8-bit buddy: sprite data + rasterizer.
+// Otto, an 8-bit studio buddy: sprite data + rasterizer.
 //
 // Sprite grid is 24 x 32. Rows are built by concatenating repeated runs so
 // column counts can't silently drift — buildRows() asserts every row width.
@@ -21,12 +21,16 @@ const PALETTE = {
   s: [0xe8, 0xc0, 0x99],     // skin
   h: [0xf7, 0xdc, 0xbb],     // scalp highlight
   d: [0xc9, 0x99, 0x6e],     // skin shadow
-  w: [0xf6, 0xf3, 0xec],     // beard light
-  g: [0xd3, 0xcd, 0xc0],     // beard shadow
-  b: [0x1f, 0x1c, 0x1c],     // black tee
-  n: [0x33, 0x2f, 0x2c],     // sleeve / arm
-  f: [0x56, 0x50, 0x4a],     // sunglasses frame
-  l: [0x0e, 0x0c, 0x0b],     // lens
+  w: [0xdd, 0xd6, 0xca],     // beard light: salt and pepper
+  g: [0xa6, 0x9d, 0x8f],     // beard shadow
+  b: [0x3b, 0x56, 0x70],     // denim-blue sweater
+  n: [0x4c, 0x6a, 0x86],     // sleeve / arm
+  f: [0x3a, 0x30, 0x2a],     // glasses frame
+  l: [0xcf, 0xe2, 0xe6],     // clear lens
+  m: [0xcf, 0x98, 0x3e],     // knit beanie
+  M: [0xa6, 0x74, 0x2c],     // beanie ribs, shadow side
+  j: [0x2b, 0x27, 0x25],     // trousers
+  e: [0x74, 0x4c, 0x32],     // shoes
   r: [0xd9, 0x77, 0x57],     // Claude accent
   p: [0x2b, 0x27, 0x24],     // headphone band
   y: [0xf6, 0xd2, 0x74],     // candle flame, party-hat pom
@@ -34,8 +38,8 @@ const PALETTE = {
   Q: [0x33, 0x20, 0x45],     // witch hat, shadow side
   X: [0xc4, 0x3b, 0x2f],     // Santa hat
   R: [0xa8, 0x55, 0x3c],     // Claude accent, shadow side — the headphone cups
-  q: [0xe9, 0xe4, 0xda],     // glint on the lenses
-  v: [0x75, 0x72, 0x6f],     // steam off the tea, pre-blended over his tee
+  q: [0xff, 0xff, 0xff],     // glint on the lenses
+  v: [0x8f, 0x9d, 0xab],     // steam off the tea, pre-blended over his sweater
   u: [0xd3, 0xcd, 0xc0, 0xa8], // dust kicked up by a landing — never rimmed
   // Rim light, added around the silhouette by withRim(). Translucent on
   // purpose: against a dark desktop it lifts him off the background, against a
@@ -57,20 +61,24 @@ const c = (ch, n) => ch.repeat(n);
 // shades slide up the face without any special-casing.
 
 const SKULL = _(9) + c('k', 6) + _(9);
+// He always wears a knit beanie: rows 2-4, the bottom one ribbed.
 const FACE = [
-  /* 2 */ _(7) + c('k', 2) + c('s', 6) + c('k', 2) + _(7),
-  /* 3 */ _(6) + 'k' + c('s', 2) + c('h', 3) + c('s', 5) + 'k' + _(6),
-  /* 4 */ _(5) + 'k' + c('s', 2) + c('h', 2) + c('s', 6) + c('d', 2) + 'k' + _(5),
+  /* 2 */ _(7) + c('k', 2) + c('m', 5) + 'M' + c('k', 2) + _(7),
+  /* 3 */ _(6) + 'k' + c('m', 8) + c('M', 2) + 'k' + _(6),
+  /* 4 */ _(5) + 'k' + 'mMmMmMmMmMMM' + 'k' + _(5),
   /* 5 */ _(5) + 'k' + c('s', 10) + c('d', 2) + 'k' + _(5),
   /* 6 */ _(5) + 'k' + c('s', 8) + c('d', 4) + 'k' + _(5),
 ];
 const BROW = _(5) + 'k' + c('s', 9) + c('d', 3) + 'k' + _(5);
 const CHEEK = _(5) + 'k' + c('s', 10) + c('d', 2) + 'k' + _(5);
 const EYES = _(5) + 'k' + c('s', 2) + c('k', 2) + c('s', 4) + c('k', 2) + c('s', 2) + 'k' + _(5);
-const SHADES = _(5) + 'k' + 'f' + c('l', 4) + 'ff' + c('l', 4) + 'f' + 'k' + _(5);
+// Round clear glasses. Worn, his eyes show through the lower half of each
+// lens; moving or pushed up, the lenses are empty.
+const SHADES = _(5) + 'k' + 'sflllf' + 'flllfs' + 'k' + _(5);
+const SHADES_EYES = _(5) + 'k' + 'sflklf' + 'flklfs' + 'k' + _(5);
 // Row 3 is only 10 wide, so the crown needs its own narrower band. Mixing the
 // two is what makes the pushed-up shades read as tilted rather than flat.
-const SHADES_NARROW = _(6) + 'k' + 'f' + c('l', 3) + 'ff' + c('l', 3) + 'f' + 'k' + _(6);
+const SHADES_NARROW = _(6) + 'k' + 'flllfflllf' + 'k' + _(6);
 const BEARD_TOP = [
   /* 9  */ _(5) + 'k' + c('w', 2) + c('s', 8) + c('w', 2) + 'k' + _(5),
   /* 10 */ _(5) + 'k' + c('w', 3) + c('s', 2) + c('d', 2) + c('s', 2) + c('w', 3) + 'k' + _(5),
@@ -94,7 +102,7 @@ function headRows({ glassesY = 7, eyes = 'none' } = {}) {
   if (glassesY !== null) {
     const bandFor = (y) => (y === 3 ? SHADES_NARROW : SHADES);
     rows[glassesY] = bandFor(glassesY);
-    rows[glassesY + 1] = bandFor(glassesY + 1);
+    rows[glassesY + 1] = glassesY === 7 ? SHADES_EYES : bandFor(glassesY + 1);
   }
   return rows;
 }
@@ -112,9 +120,9 @@ const BEARD_TIP = [
 const LEGS = [
   /* 25 */ body(c('b', 18)),
   /* 26 */ _(4) + 'k' + c('b', 14) + 'k' + _(4),
-  /* 27 */ _(5) + 'k' + c('b', 4) + 'k' + _(2) + 'k' + c('b', 4) + 'k' + _(5),
-  /* 28 */ _(5) + 'k' + c('b', 4) + 'k' + _(2) + 'k' + c('b', 4) + 'k' + _(5),
-  /* 29 */ _(5) + 'k' + c('s', 4) + 'k' + _(2) + 'k' + c('s', 4) + 'k' + _(5),
+  /* 27 */ _(5) + 'k' + c('j', 4) + 'k' + _(2) + 'k' + c('j', 4) + 'k' + _(5),
+  /* 28 */ _(5) + 'k' + c('j', 4) + 'k' + _(2) + 'k' + c('j', 4) + 'k' + _(5),
+  /* 29 */ _(5) + 'k' + c('e', 4) + 'k' + _(2) + 'k' + c('e', 4) + 'k' + _(5),
   /* 30 */ _(5) + c('k', 6) + _(2) + c('k', 6) + _(5),
   /* 31 */ _(W),
 ];
@@ -268,10 +276,10 @@ const sitting = (() => {
     /* 23 */ body(c('n', 2) + c('w', 14) + c('n', 2)),
     /* 24 */ body('n' + c('b', 2) + c('w', 12) + c('b', 2) + 'n'),
     /* 25 */ wide(c('n', 2) + c('s', 2) + c('w', 12) + c('s', 2) + c('n', 2)),
-    /* 26 */ wide(c('b', 3) + c('s', 2) + c('w', 10) + c('s', 2) + c('b', 3)),
-    /* 27 */ wide(c('b', 6) + c('w', 3) + c('g', 2) + c('w', 3) + c('b', 6)),
-    /* 28 */ wide(c('b', 20)),
-    /* 29 */ wide(c('b', 6) + c('s', 3) + c('b', 2) + c('s', 3) + c('b', 6)),
+    /* 26 */ wide(c('j', 3) + c('s', 2) + c('w', 10) + c('s', 2) + c('j', 3)),
+    /* 27 */ wide(c('j', 6) + c('w', 3) + c('g', 2) + c('w', 3) + c('j', 6)),
+    /* 28 */ wide(c('j', 20)),
+    /* 29 */ wide(c('j', 6) + c('e', 3) + c('j', 2) + c('e', 3) + c('j', 6)),
     /* 30 */ _(2) + c('k', 20) + _(2),
     /* 31 */ _(W),
   ];
@@ -542,13 +550,13 @@ const CANDLE = [
 const PROFILE_TOP = [
   /* 0 */ [],
   /* 1 */ [[9, 14, 'k']],
-  /* 2 */ [[7, 8, 'k'], [9, 10, 'h'], [11, 14, 's'], [15, 16, 'k']],
-  /* 3 */ [[6, 6, 'k'], [7, 8, 'h'], [9, 16, 's'], [17, 17, 'k']],
-  /* 4 */ [[5, 5, 'k'], [6, 7, 'h'], [8, 17, 's'], [18, 18, 'k']],
+  /* 2 */ [[7, 8, 'k'], [9, 13, 'm'], [14, 14, 'M'], [15, 16, 'k']],
+  /* 3 */ [[6, 6, 'k'], [7, 15, 'm'], [16, 16, 'M'], [17, 17, 'k']],
+  /* 4 */ [[5, 5, 'k'], [6, 6, 'M'], [7, 7, 'm'], [8, 8, 'M'], [9, 9, 'm'], [10, 10, 'M'], [11, 11, 'm'], [12, 12, 'M'], [13, 13, 'm'], [14, 14, 'M'], [15, 15, 'm'], [16, 17, 'M'], [18, 18, 'k']],
   /* 5 */ [[5, 5, 'k'], [6, 6, 'd'], [7, 18, 's'], [19, 19, 'k']],
   /* 6 */ [[5, 5, 'k'], [6, 6, 'd'], [7, 18, 's'], [19, 19, 'k']],
-  /* 7 */ [[5, 5, 'k'], [6, 6, 'd'], [7, 9, 's'], [10, 14, 'f'], [15, 18, 'l'], [19, 19, 'k']],
-  /* 8 */ [[5, 5, 'k'], [6, 6, 'd'], [7, 8, 's'], [9, 10, 'd'], [11, 14, 's'], [15, 18, 'l'], [19, 19, 'k']],
+  /* 7 */ [[5, 5, 'k'], [6, 6, 'd'], [7, 9, 's'], [10, 14, 'f'], [15, 15, 'f'], [16, 18, 'l'], [19, 19, 'k']],
+  /* 8 */ [[5, 5, 'k'], [6, 6, 'd'], [7, 8, 's'], [9, 10, 'd'], [11, 14, 's'], [15, 15, 'f'], [16, 16, 'l'], [17, 17, 'k'], [18, 18, 'l'], [19, 19, 'k']],
   /* 9 */ [[5, 5, 'k'], [6, 19, 's'], [20, 20, 'k']],
   /* 10 */ [[6, 6, 'k'], [7, 8, 's'], [9, 19, 'w'], [20, 20, 'k']],
   /* 11 */ [[4, 4, 'k'], [5, 8, 'b'], [9, 20, 'w'], [21, 21, 'k']],
@@ -571,16 +579,16 @@ const PROFILE_TOP = [
 
 const STRIDE = {
   apart: [
-    [[5, 5, 'k'], [6, 8, 'b'], [9, 9, 'k'], [11, 11, 'k'], [12, 14, 'b'], [15, 15, 'k']],
-    [[4, 4, 'k'], [5, 7, 'b'], [8, 8, 'k'], [12, 12, 'k'], [13, 15, 'b'], [16, 16, 'k']],
-    [[3, 3, 'k'], [4, 6, 's'], [7, 7, 'k'], [13, 13, 'k'], [14, 16, 's'], [17, 17, 'k']],
+    [[5, 5, 'k'], [6, 8, 'j'], [9, 9, 'k'], [11, 11, 'k'], [12, 14, 'j'], [15, 15, 'k']],
+    [[4, 4, 'k'], [5, 7, 'j'], [8, 8, 'k'], [12, 12, 'k'], [13, 15, 'j'], [16, 16, 'k']],
+    [[3, 3, 'k'], [4, 6, 'e'], [7, 7, 'k'], [13, 13, 'k'], [14, 16, 'e'], [17, 17, 'k']],
     [[2, 6, 'k'], [13, 18, 'k']],
     [],
   ].map(spans),
   together: [
-    [[6, 6, 'k'], [7, 12, 'b'], [13, 13, 'k']],
-    [[7, 7, 'k'], [8, 12, 'b'], [13, 13, 'k']],
-    [[7, 7, 'k'], [8, 12, 's'], [13, 13, 'k']],
+    [[6, 6, 'k'], [7, 12, 'j'], [13, 13, 'k']],
+    [[7, 7, 'k'], [8, 12, 'j'], [13, 13, 'k']],
+    [[7, 7, 'k'], [8, 12, 'e'], [13, 13, 'k']],
     [[7, 14, 'k']],
     [],
   ].map(spans),
@@ -1184,14 +1192,15 @@ const OUTFITS = {
     '.XXXXXXXXXX....',
     'wwwwwwwwwwww...',
   ] },
-  // Winter: a knitted beanie in Claude orange.
+  // Winter: a bobble beanie in Claude orange, over his everyday one.
   beanie: { ax: 3, ay: 3, rows: [
     '.....ww.....',
     '.....ww.....',
     '....rrrr....',
     '...rrrrrr...',
     '.rrrrrrrrrr.',
-    'RRRRRRRRRRRR',
+    'rrrrrrrrrrRR',
+    'RrRrRrRrRrRR',
   ] },
   // New Year's: a striped party hat.
   party: { ax: 0, ay: 4, rows: [

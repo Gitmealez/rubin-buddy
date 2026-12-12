@@ -393,7 +393,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         window.setFrame(NSRect(origin: savedOrigin(size: size), size: size), display: false)
 
         view.setAccessibilityElement(true)
-        view.setAccessibilityLabel("Rick. Click for a thought; right-click for settings.")
+        view.setAccessibilityLabel("Otto. Click for a thought; right-click for settings.")
         view.onGrab = { [weak self] in
             guard let self else { return }
             self.bubble.hide()
@@ -2079,7 +2079,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         }
         finishFocus(announce: false)
         cancelFidget()
-        window.orderFrontRegardless()  // a hidden Rick pacing breaths is just noise
+        window.orderFrontRegardless()  // a hidden Otto pacing breaths is just noise
         request("meditate")
         var at = 1.6  // let him get seated first
         var steps: [(String, Double)] = []
@@ -2258,7 +2258,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         if companionWindow == nil {
             let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: CompanionPanel.width, height: 520),
                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            panel.title = "Rick"
+            panel.title = "Otto"
             panel.isReleasedWhenClosed = false
             panel.level = .floating
             panel.contentViewController = content
@@ -2314,7 +2314,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         default: title = ""
         }
         statusItem?.button?.title = showStatusLabel ? title : ""
-        statusItem?.button?.toolTip = "Rick · \(sessionTitle)"
+        statusItem?.button?.toolTip = "Otto · \(sessionTitle)"
         guard let panel = companionPanel, force || companionWindow?.isVisible == true else { return }
         var model = PanelModel()
         model.status = sessionHeadline
@@ -2329,7 +2329,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         }
         model.hostNames = hostNameCache
         model.emptyHint = codexHooksWired
-            ? "Open a new session after trusting Rick’s hooks in Codex /hooks."
+            ? "Open a new session after trusting Otto’s hooks in Codex /hooks."
             : hooksWired ? "Open a new Claude Code session to see its status here."
             : "Works on his own. Connect Claude Code or Codex in Settings."
         model.thought = lastSaid
@@ -2625,7 +2625,7 @@ final class Buddy: NSObject, NSMenuDelegate {
     /// wearing.
     @objc private func saveGIF() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Rick.gif"
+        panel.nameFieldStringValue = "Otto.gif"
         panel.allowedContentTypes = [.gif]
         panel.directoryURL = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
         NSApp.activate(ignoringOtherApps: true)
@@ -2709,7 +2709,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         stack.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor).isActive = true
         let thoughts = keptThoughts
         if thoughts.isEmpty {
-            stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "A thought worth keeping will find you. Choose Keep This Thought in Rick’s panel."))
+            stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "A thought worth keeping will find you. Choose Keep This Thought in Otto’s panel."))
         }
         for (index, thought) in thoughts.enumerated() {
             let label = NSTextField(wrappingLabelWithString: thought)
@@ -2764,7 +2764,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         } else {
             item.button?.title = "R"
         }
-        item.button?.toolTip = "Rick"
+        item.button?.toolTip = "Otto"
         let menu = NSMenu()
         menu.delegate = self  // rebuilt on open so the check marks are current
         item.button?.target = self
@@ -2800,7 +2800,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         menu.addItem(item("Saved Thoughts", #selector(showSavedThoughts)))
         menu.addItem(.separator())
         menu.addItem(
-            item(window.isVisible ? "Hide Rick" : "Show Rick", #selector(toggleVisible)))
+            item(window.isVisible ? "Hide Otto" : "Show Otto", #selector(toggleVisible)))
         menu.addItem(item("Bring Him Back", #selector(bringBackAndShow)))
         menu.addItem(item("Stand on Your Window", #selector(togglePerch), on: perchEnabled))
         menu.addItem(item("Headphones with Music", #selector(toggleGroove), on: grooveEnabled))
@@ -2893,7 +2893,7 @@ final class Buddy: NSObject, NSMenuDelegate {
         }
         menu.addItem(item("Keep This Thought", #selector(keepThought)))
         menu.addItem(item("Copy Thought Picture", #selector(copyThoughtPicture)))
-        menu.addItem(item("Save a GIF of Rick…", #selector(saveGIF)))
+        menu.addItem(item("Save a GIF of Otto…", #selector(saveGIF)))
         menu.addItem(item("Say Something", #selector(saySomething)))
         menu.addItem(item("Take a Breath", #selector(takeABreath), on: isBreathing))
         menu.addItem(.separator())
@@ -2920,7 +2920,7 @@ final class Buddy: NSObject, NSMenuDelegate {
             menu.addItem(item("Beta Updates", #selector(toggleBeta), on: Updater.branch == "beta"))
         }
         menu.addItem(.separator())
-        menu.addItem(item("Quit Rick", #selector(quit)))
+        menu.addItem(item("Quit Otto", #selector(quit)))
         return menu
     }
 
@@ -2935,7 +2935,7 @@ final class Buddy: NSObject, NSMenuDelegate {
             **What I expected:**
 
             ---
-            Rick \(localVersion) · macOS \(os)
+            Otto \(localVersion) · macOS \(os)
             If he crashed or vanished, attach `~/Library/Logs/rubin-buddy.log` — \
             it has no personal contents, only his own errors.
             """
@@ -3080,10 +3080,10 @@ final class Buddy: NSObject, NSMenuDelegate {
         if task.terminationStatus != 0 { say("Couldn’t update Codex hooks. Your settings were kept."); return }
         if wasWired { say("No longer following Codex.") }
         else {
-            say("Almost there. Open /hooks in Codex and trust Rick’s hooks, then start a new session.")
+            say("Almost there. Open /hooks in Codex and trust Otto’s hooks, then start a new session.")
             let alert = NSAlert()
             alert.messageText = "One more step in Codex"
-            alert.informativeText = "Rick’s hooks are configured. In Codex, open /hooks to review and trust them, then open a new session. Rick only keeps session status and the project folder name; he does not save prompts or transcripts."
+            alert.informativeText = "Otto’s hooks are configured. In Codex, open /hooks to review and trust them, then open a new session. Otto only keeps session status and the project folder name; he does not save prompts or transcripts."
             alert.addButton(withTitle: "Got it")
             NSApp.activate(ignoringOtherApps: true)
             alert.runModal()

@@ -381,7 +381,7 @@ struct RoomView: View {
                     .frame(width: CGFloat(RoomArt.width) * points, height: CGFloat(RoomArt.height + wall) * points)
                     .clipShape(RoundedRectangle(cornerRadius: points * 2, style: .continuous))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .accessibilityLabel("Rick's room, \(min(count, RoomArt.slots.count)) things in it")
+                    .accessibilityLabel("Otto's room, \(min(count, RoomArt.slots.count)) things in it")
             }
         }
     }

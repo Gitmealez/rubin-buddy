@@ -1,4 +1,4 @@
-// Rick for Windows: an 8-bit desktop buddy.
+// Otto for Windows: an 8-bit desktop buddy.
 //
 //   rick.exe                          run him (tray icon, sprite, bubbles)
 //   rick.exe --hook <Event> [claude|codex]   hook adapter: stdin JSON -> session record
@@ -31,7 +31,7 @@ namespace Rick
                 {
                     case "--hook":
                         HookRecorder.Run(args);
-                        return 0;  // always: Rick must never be why a hook fails
+                        return 0;  // always: Otto must never be why a hook fails
                     case "--hooks":
                         return HookWiring.Cli(args);
                     case "--version":
@@ -50,7 +50,7 @@ namespace Rick
             }
             // A Claude Code too old to know exec-form hooks runs `command`
             // alone, without its args, with the hook JSON on stdin. Starting a
-            // second Rick there would be absurd; quietly do nothing instead.
+            // second Otto there would be absurd; quietly do nothing instead.
             if (args.Length == 0 && StdinLooksLikeHookPayload()) return 0;
             return GuiMain();
         }

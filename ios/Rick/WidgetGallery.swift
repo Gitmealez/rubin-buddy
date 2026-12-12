@@ -67,6 +67,13 @@ struct WidgetGallery: View {
             _ = life.restToday(at: date(19, 25))
         }
     }
+    /// Nothing named, ideas in the jar: the jar's idea is offered.
+    private var jarFull: Life {
+        day { life in
+            _ = life.addIdea("Record the hum from the shower before it's gone for good", at: date(8))
+            _ = life.addIdea("Paint the door", at: date(8))
+        }
+    }
     private var inStudio: Life { day { _ = $0.startStudio(minutes: 25, at: date(15, 20)) } }
 
     private func glance(_ moment: Moment, _ life: Life = Life()) -> Glance { Glance.make(moment, life: life) }
@@ -128,7 +135,8 @@ struct WidgetGallery: View {
     }
 
     var body: some View {
-        let section = CommandLine.arguments.contains("-day") ? 1 : CommandLine.arguments.contains("-room") ? 2 : 0
+        let args = CommandLine.arguments
+        let section = args.contains("-day") ? 1 : args.contains("-room") ? 2 : args.contains("-jar") ? 3 : 0
         ScrollView {
             VStack(spacing: 14) {
                 switch section {
@@ -157,6 +165,11 @@ struct WidgetGallery: View {
                         nightstand(moment(at: 2))
                         nightstand(moment(at: 15))
                     }
+                case 3:
+                    // The jar's idea, offered on a day with nothing named.
+                    card(glance(moment(at: 10), jarFull), accented: false)
+                    card(glance(pinned(longest.thought, hour: 10), jarFull), accented: true, size: CGSize(width: 329, height: 155))
+                    large(glance(moment(at: 9), jarFull), count: 3)
                 default:
                     card(glance(shortest), accented: true)
                     if let quote {

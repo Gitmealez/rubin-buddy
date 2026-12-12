@@ -1,6 +1,6 @@
-# Rick for Windows
+# Otto for Windows
 
-The same Rick: a 26x38 pixel character who stands bottom-right above the
+The same Otto: a 26x38 pixel character who stands bottom-right above the
 taskbar, says a short original line now and then, and reacts to Claude Code
 and Codex sessions through their hooks. Windows 10 (1809+) and 11, no admin
 rights.
@@ -18,7 +18,7 @@ irm https://raw.githubusercontent.com/Gitmealez/rubin-buddy/main/windows/install
 The in-app updater falls back to that address on its own.
 
 Everything lands in `%LOCALAPPDATA%\Rick`. Remove him from **Settings > Apps >
-Rick**, from his menu (**Uninstall Rick...**), or with:
+Otto**, from his menu (**Uninstall Otto...**), or with:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Rick\uninstall.ps1"
@@ -30,7 +30,7 @@ isn't affected.)
 
 ## Built from source on your PC
 
-Like the Mac installer, `install.ps1` compiles Rick on the machine that runs
+Like the Mac installer, `install.ps1` compiles Otto on the machine that runs
 him instead of shipping a binary. Every Windows 10 and 11 install has the C#
 compiler that comes with .NET Framework 4:
 
@@ -64,7 +64,7 @@ program, a freshly compiled one included. So when a version has a signed
 its checksum matches and Windows says it's validly signed by the publisher in
 `windows/signing.json`; otherwise it builds from source. Signing is set up once
 by the owner: see [SIGNING.md](SIGNING.md). Until it is, those PCs can't run
-Rick, and the installer says so instead of failing.
+Otto, and the installer says so instead of failing.
 
 ## What's where
 
@@ -74,7 +74,7 @@ Rick, and the installer says so instead of failing.
 | `src/HookRecorder.cs` | `--hook`: stdin JSON to a session record, the twin of `session-event.py` |
 | `src/HookWiring.cs` | `--hooks add\|remove\|status [--codex]`: the settings merge, the twin of `hooks.sh` |
 | `src/Json.cs` | Strict JSON reader/writer that keeps key order and number spelling |
-| `src/App.cs` | The running Rick: animation engine, speech, sessions, tray and menu, updates |
+| `src/App.cs` | The running Otto: animation engine, speech, sessions, tray and menu, updates |
 | `src/Sprites.cs` | `frames/manifest.json` loading and the nearest-neighbour painter |
 | `src/Layered.cs` | Per-pixel-alpha topmost tool windows (`UpdateLayeredWindow`) |
 | `src/Bubble.cs` | The speech bubble's shape, layout and placement |
@@ -95,7 +95,7 @@ user profile folders with spaces in their names and no single string is right
 everywhere. ([Claude Code hooks reference](https://code.claude.com/docs/en/hooks),
 [Windows setup](https://code.claude.com/docs/en/setup).)
 
-So Rick's Claude Code entries use **exec form**: `command` is the full path to
+So Otto's Claude Code entries use **exec form**: `command` is the full path to
 `rick.exe` and `args` carries the rest. Claude Code spawns the exe directly,
 with no shell, so there is nothing to quote and a space in the path is
 harmless:
@@ -111,7 +111,7 @@ harmless:
 ```
 
 **Ownership** is an exact signature, checked per entry, never a substring: an
-entry is Rick's when its `command` is a file named `rick.exe` and its `args`
+entry is Otto's when its `command` is a file named `rick.exe` and its `args`
 are exactly `["--hook", <Event>, "claude"|"codex"]`. A user's own hook that
 mentions rick or rubin-buddy, or calls some other `rick.exe` with different
 arguments, is never touched. Matching on the file name rather than the full
@@ -123,10 +123,10 @@ recognised and replaced.
 non-blocking hook error). In PowerShell it would start `rick.exe` with no
 arguments and the hook JSON on stdin, so a bare `rick.exe` first peeks at a
 piped stdin and, if a JSON object is waiting there, exits at once instead of
-starting a second Rick.
+starting a second Otto.
 
 **Codex** hooks take a single command string (no `args`), and its docs don't
-say which shell runs it on Windows. Rick writes a form that cmd, PowerShell
+say which shell runs it on Windows. Otto writes a form that cmd, PowerShell
 and Git Bash all read identically: an unquoted path with forward slashes and
 no special characters, followed by the arguments and the same `# rubin-buddy`
 marker the Mac uses:
@@ -148,12 +148,12 @@ PermissionRequest (it fires as soon as a permission dialog is about to show;
 the Notification waits about six seconds), SubagentStart and SubagentStop. For
 Codex: hooks.sh's Codex mapping (SessionStart, UserPromptSubmit, PreToolUse,
 PostToolUse, Stop, SessionEnd, PermissionRequest, Interrupt). All entries are
-`"async": true, "timeout": 2`, and `rick.exe --hook` always exits 0, so Rick
+`"async": true, "timeout": 2`, and `rick.exe --hook` always exits 0, so Otto
 can never slow down or fail a hook.
 
 The merge preserves everything else in the file (key order and number
 spelling included), is idempotent (a second `add` changes nothing and doesn't
-rewrite the file), writes one backup of the pre-Rick file to
+rewrite the file), writes one backup of the pre-Otto file to
 `<file>.rubin-bak` the first time it changes anything, and writes atomically.
 `remove` on a file that doesn't exist creates nothing. As on the Mac, removing
 writes `.hooks-declined` / `.hooks-<provider>-declined` beside rick.exe so the
@@ -189,7 +189,7 @@ The 2.0 fields shared with the Mac:
 
 ## The running app
 
-- **Windows.** Rick and his bubble are per-pixel-alpha layered windows
+- **Windows.** Otto and his bubble are per-pixel-alpha layered windows
   (`WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE`): no
   taskbar button, never steal focus, soft outline pixels blend with what's
   behind, and fully transparent pixels let clicks through. The bubble is also
@@ -202,18 +202,18 @@ The 2.0 fields shared with the Mac:
   resampling filter.
 - **Timing.** The Mac ticks at 30 Hz and holds each frame for its manifest
   `hold` in ticks. The Windows message timer only promises ~15.6 ms steps, so
-  Rick counts real elapsed time and runs as many 1/30 s ticks as are due,
+  Otto counts real elapsed time and runs as many 1/30 s ticks as are due,
   which makes every hold last exactly as long as on the Mac. `request()`,
   `next`, shade transitions (glasses/unglasses), sitdown/standup routing and
   fidgets (glance, adjust, stretch, tea, look, glint: 20-55 s apart, 3.5-7 s
   long, sooner after a turn ends) follow the Mac's rules.
 - **Reduce motion.** Windows' Animation effects switch (Settings >
   Accessibility > Visual effects) is its Reduce Motion; browsers map
-  `prefers-reduced-motion` to it. When it's off, Rick holds his resting poses
+  `prefers-reduced-motion` to it. When it's off, Otto holds his resting poses
   like the Mac does, and says once how to change that: **Animate Him** in his
   menu overrides it either way.
 - **Agents.** Every second he reads `sessions\*.json` and picks a pose like the
-  Mac's `agentPose()`: waiting is the shades going up, working is the beard
+  Mac's `agentPose()`: waiting is the glasses going up, working is the beard
   stroke (both hands, `think`, right after a prompt), ready is a nod, otherwise
   idle; sessions ordered waiting > ready > working > unknown > idle, newest
   first; working with no news for 30 minutes counts as unknown; ended and
@@ -233,12 +233,12 @@ The 2.0 fields shared with the Mac:
   Size, Animate Him, A Little Quiet (1 hour), Outfit (seasonal hats: beanie in
   winter, Santa hat, party hat, witch hat), Follow Claude Code, Follow Codex,
   Start with Windows (`HKCU\...\Run`), Auto-Update, Check for Updates, Bring
-  Him Back, Uninstall Rick..., Quit. The tray icon is the menu bar silhouette,
+  Him Back, Uninstall Otto..., Quit. The tray icon is the menu bar silhouette,
   recoloured for a light or dark taskbar.
 - **Settings** live in `prefs.json` beside rick.exe (position, size, deck,
   quiet hour, outfit, auto-update), so uninstalling removes them and a test
   install in a temp folder never touches a real one.
-- **One Rick.** A named mutex per state folder. Installer and uninstaller ask a
+- **One Otto.** A named mutex per state folder. Installer and uninstaller ask a
   running copy to leave through a named event
   (`Local\RubinBuddy-Rick-Quit-<sha256(lowercased install folder)[:12]>`), so
   his tray icon goes away cleanly instead of haunting the taskbar.
@@ -262,12 +262,12 @@ downloads `https://codeload.github.com/Gitmealez/rubin-buddy/zip/refs/heads/<bra
 (branch from `RUBIN_BRANCH`, else a `channel` file saying `beta`, else main),
 compiles with csc, then installs by swapping: frames go in as a new folder
 renamed into place; a running rick.exe is renamed aside, never overwritten,
-after Rick is asked to quit. `lines.txt` keeps your edits using install.sh's
+after Otto is asked to quit. `lines.txt` keeps your edits using install.sh's
 hash logic (`.shipped-lines.sha`; a changed default lands in `lines.txt.new`).
 It adds the Run key unless you had turned Start with Windows off, registers
-Settings > Apps > Rick with a working Uninstall, starts him, refreshes hooks
+Settings > Apps > Otto with a working Uninstall, starts him, refreshes hooks
 you already wired, and, in an interactive run only, asks once
-`Make Rick follow Claude Code? [Y/n]` if `%USERPROFILE%\.claude` exists and he
+`Make Otto follow Claude Code? [Y/n]` if `%USERPROFILE%\.claude` exists and he
 isn't wired, remembering a no. Failures exit 1 when run as a file (the in-app
 updater reads that) and just print when pasted into a prompt.
 
@@ -319,7 +319,7 @@ powershell -ExecutionPolicy Bypass -File windows\tests\check-install.ps1 -Source
 `check-install.ps1` runs the installer the `irm | iex` way and as a file
 (truncated download, fresh install, launch and clean quit, update over a
 running copy with edited lines and a damaged frame, failed build, uninstall).
-It briefly shows Rick on screen. Other knobs: `RUBIN_FRAMES`, `RUBIN_LINES`, `RUBIN_SCALE` (DIPs per
+It briefly shows Otto on screen. Other knobs: `RUBIN_FRAMES`, `RUBIN_LINES`, `RUBIN_SCALE` (DIPs per
 sprite pixel), `RUBIN_DPI` (pretend monitor DPI), `RUBIN_DATE=YYYY-MM-DD`
 (seasonal outfits), `RUBIN_CHATTER=a-b` (seconds between lines),
 `RUBIN_CTX_FAST=1` (fidgets and cooldowns in seconds), `RUBIN_UPDATE_DELAY`,

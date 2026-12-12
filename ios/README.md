@@ -1,6 +1,6 @@
-# Rick for iPhone
+# Otto for iPhone
 
-Rick on your home screen and Lock Screen: one of his lines, a new one every
+Otto on your home screen and Lock Screen: one of his lines, a new one every
 hour, and a still of him doing what the hour has him doing — tea in the
 morning, thinking and stroking the beard by day, meditating in the evening,
 asleep with Z's rising at night (sleeping or meditating, his speech bubble
@@ -15,11 +15,11 @@ Nietzsche, Einstein, Thoreau, Seneca, Marcus Aurelius, Lao Tzu, Leonardo and
 others — in quotation marks, with the name where the theme usually goes. The
 app shows where each one comes from.
 
-The medium widget is the one made for the home screen: Rick beside a speech
+The medium widget is the one made for the home screen: Otto beside a speech
 bubble, under a sky that follows the time of day — dawn, paper, golden hour,
 dusk, and night with stars. A short line gets big type; a long one wraps and
 shrinks to fit. On a Clear or Tinted home screen the bubble turns to an
-outline and Rick keeps his colours.
+outline and Otto keeps his colours.
 
 The app has him animated at the Mac app's own timings, his line, Another
 thought, Keep (a kept-thoughts list), and Share as a picture.
@@ -53,6 +53,22 @@ the widget without opening the app.
   it); the answer goes in the room.
 - **Nightstand.** The small widget in StandBy (phone on its side, charging):
   asleep under the stars at night, his line in big type by day.
+- **The idea jar.** Catch an idea the moment you have it: the lightbulb in the
+  app, the **Idea jar** button on the Lock Screen, the **Catch an idea** control
+  (Control Center or the Action button), or Siri ("Give Otto an idea"). On a
+  day you haven't named a thing, the widget and the app offer one back — a
+  different one each day — and **Today** makes it the day's one thing. Your own
+  ideas come before his lines to go and do.
+- **Naming the day without opening the app.** Turn on **Ask me each morning**
+  in the idea jar and a notification asks at the time you pick; answer it right
+  there, or take the jar's idea with one button. Days you've already named
+  aren't asked about. Siri works too ("Tell Otto my one thing", "Tell Otto I
+  did it", "Otto, studio hour"), and so does answering the studio hour's "What
+  did you make?" notification.
+- **On the Lock Screen.** The rectangle shows today's thing (or the jar's idea,
+  or done); the inline one too. Two round ones: **Studio hour** starts one with
+  a tap and shows its ring counting down, **Idea jar** opens the app ready to
+  write.
 
 All of it lives on the phone. Your day is shared between the app and the
 widgets in the keychain (see below); the full list of what you made is kept in
@@ -60,7 +76,7 @@ the app's own storage.
 
 The art and his words are the Mac app's: `../frames` and `../lines.txt` are
 copied into the app and the widget when they're built, so there's one set of
-each for every Rick. The quotes are the iPhone's own, in `quotes.txt`.
+each for every Otto. The quotes are the iPhone's own, in `quotes.txt`.
 
 ## Quotes, and adding your own
 
@@ -79,7 +95,7 @@ the words | who | where you found it
 ```
 
 Then `sh ios/install.sh` and they join the deck (the automatic renewal, every
-four days or so, picks them up too). A line with no "who" is skipped, so a quote never shows as Rick's own.
+four days or so, picks them up too). A line with no "who" is skipped, so a quote never shows as Otto's own.
 
 You don't have to copy a quote out by hand if its source is a web page. Write
 just its first and last few words, with a link, on a line starting with `#@`:
@@ -101,7 +117,7 @@ it names them. Videos, books and PDFs still need copying by hand.
 
 ## Widgets can't animate
 
-An iPhone widget is a series of snapshots, not a running view. Rick's widget
+An iPhone widget is a series of snapshots, not a running view. Otto's widget
 works out a day of them ahead — a line for each hour, a pose for each quarter
 hour — so it stays right even when iOS rarely wakes it. When one snapshot gives
 way to the next, the new line slides in and the new pose fades in; that's as
@@ -124,7 +140,7 @@ Needs a Mac with Xcode (and its iOS platform), [XcodeGen](https://github.com/yon
 4. `sh ios/install.sh` builds, signs and installs.
 5. On the phone, trust your certificate once: **Settings → General → VPN &
    Device Management → Apple Development → Trust**.
-6. Long-press the home screen → **Edit → Add Widget → Rick**.
+6. Long-press the home screen → **Edit → Add Widget → Otto**.
 
 `sh ios/install.sh --simulator` builds for the iOS Simulator without signing.
 The widget buttons, the Live Activity and the control need the keychain group,
@@ -172,12 +188,16 @@ Three things learned the hard way:
   it and the phone refuses the install (`0xe8008012`).
 - **Drop the cached profile before rebuilding.** Xcode reuses a cached profile
   while it's still valid, so a rebuild would carry the old expiry. `install.sh`
-  deletes Rick's cached profiles first and checks that the expiry moved.
+  deletes Otto's cached profiles first and checks that the expiry moved.
 - **Mark the sprite full colour.** On a Clear or Tinted home screen iOS
   recolours a widget's images to the theme, and pixel art turns into a white
   blob. `widgetAccentedRenderingMode(.fullColor)` (iOS 18+) keeps his colours.
 
 ## How it's put together
+
+He was called Rick until December 2026. The targets, bundle IDs, keychain
+group and `rick://` links kept the old name, so an install updates in place
+with everything you made.
 
 | Path | What it is |
 | --- | --- |
@@ -190,17 +210,20 @@ Three things learned the hard way:
 | `Shared/RoomArt.swift` | His room, drawn pixel by pixel, with as many things in it as you've made. |
 | `Shared/Nightstand.swift` | The small widget in StandBy. |
 | `Shared/StudioHour.swift` | Starting and ending a studio hour: the Live Activity and the reminder. |
+| `Shared/Mornings.swift` | The morning question and the studio hour's "What did you make?", answered in the notification. |
 | `Shared/RickIntents.swift` | The buttons: Did it, Not today, an action line's Did it, Start a studio hour. |
 | `Rick/RickApp.swift` | The app: his line, the Today card, the top bar. |
 | `Rick/TodayCard.swift`, `StudioSheet.swift`, `RoomSheet.swift` | Naming the one thing; a studio hour; the room and what put things in it. |
+| `Rick/IdeasSheet.swift`, `OttoShortcuts.swift` | The idea jar and the morning time; what Siri and Shortcuts offer. |
 | `Rick/MadeArchive.swift` | Everything you've made, kept in the app's own storage. |
-| `Rick/WidgetGallery.swift` | Widgets laid out side by side (`-widgetGallery`) for checking the design without a home screen. |
+| `Rick/WidgetGallery.swift` | Widgets laid out side by side (`-widgetGallery [-day|-room|-jar]`) for checking the design without a home screen. |
 | `actions.txt` | His lines that ask you to do something, and so get a Did it. |
 | `quotes.txt` | Attributed public-domain quotes: `the words \| who \| where \| link`. |
 | `my-quotes.example.txt` | The start of your own `my-quotes.txt` (gitignored). |
 | `add-quotes.py` | Fills in `#@` lines in `my-quotes.txt` from their links, then runs `install.sh`. |
 | `RickWidgets/RickWidgets.swift` | The widgets, their day of snapshots, and the Another button. |
 | `RickWidgets/StudioWidgets.swift` | The studio hour's Live Activity (Lock Screen and Dynamic Island) and its control. |
+| `RickWidgets/LockWidgets.swift` | The round Lock Screen buttons (studio hour, idea jar) and the Catch an idea control. |
 | `Shared/SharedStore.swift` | What the app and the widgets share, in the keychain: the Another count and your day. |
 | `install.sh` | Build, sign, install, and renew. |
 | `check-core.sh` | Checks `RickCore.swift` and `RickLife.swift` against the real `lines.txt`, frames, `quotes.txt` and `actions.txt` with a plain `swiftc`. |

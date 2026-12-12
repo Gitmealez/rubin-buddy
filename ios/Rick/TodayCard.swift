@@ -49,16 +49,40 @@ struct TodayCard: View {
     }
 
     private var field: some View {
-        HStack(spacing: 10) {
-            TextField("What's your one thing today?", text: $draft)
-                .font(.body.weight(.semibold))
-                .focused($focused)
-                .submitLabel(.done)
-                .onSubmit(save)
-            if focused || editing {
-                Button("Done", action: save)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                TextField("What's your one thing today?", text: $draft)
+                    .font(.body.weight(.semibold))
+                    .focused($focused)
+                    .submitLabel(.done)
+                    .onSubmit(save)
+                if focused || editing {
+                    Button("Done", action: save)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(RickArt.orange)
+                }
+            }
+            // Nothing named yet: the jar's idea for today, one tap to take it.
+            if !editing, draft.isEmpty, let idea = model.suggestion {
+                HStack(spacing: 8) {
+                    Image(systemName: "lightbulb")
+                        .foregroundStyle(RickArt.orange)
+                    Text(idea.text)
+                        .lineLimit(2)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Today") {
+                        focused = false
+                        model.pickIdea(idea)
+                    }
                     .fontWeight(.semibold)
-                    .foregroundStyle(RickArt.orange)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(RickArt.orange)
+                }
+                .font(.subheadline)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("From your jar: \(idea.text)")
             }
         }
     }
@@ -112,7 +136,7 @@ struct TodayCard: View {
                 Image(systemName: "sofa")
                     .font(.title3)
             }
-            .accessibilityLabel("Rick's room")
+            .accessibilityLabel("Otto's room")
         }
     }
 

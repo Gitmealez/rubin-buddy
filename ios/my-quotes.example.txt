@@ -4,7 +4,7 @@
 #
 # One per line, word for word:   the words | who | where you found it
 # Blank lines and lines starting with # are ignored. A line with no "who"
-# is skipped, so a quote is never shown as Rick's own.
+# is skipped, so a quote is never shown as Otto's own.
 #
 # Example (remove the leading # to use it):
 # Simplify, simplify. | Thoreau | Walden, ch. 2 (1854)
