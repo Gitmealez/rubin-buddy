@@ -181,6 +181,14 @@ A failed renewal posts a Mac notification and logs to `ios/build/install.log`;
 the app's footer says when the current install expires, in red once it's
 close. A paid Apple Developer membership makes installs last a year instead.
 
+**More than one phone.** List them all in `RICK_DEVICE`, separated by spaces
+and in quotes. The Apple ID signed in on each phone doesn't matter: the app is
+signed with the one in Xcode on the Mac, so one free team covers every phone
+you've paired with this Mac (Developer Mode on, this Mac trusted). Each phone
+gets its own build and its own 7 days, recorded in `build/expires-<n>`, and
+the daily job renews each one when its time is short. A phone that can't be
+reached is reported and the others still go ahead.
+
 Three things learned the hard way:
 
 - **Build for the phone, not "any iOS device".** Only a build whose destination
