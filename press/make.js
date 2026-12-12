@@ -129,7 +129,7 @@ write('2-states', `
   <div class="row">
     ${state(A.think, 'Thinking', 'You send a prompt.<br>Hands on the beard.')}
     ${state(A.stroke, 'Working', 'A tool runs.<br>He works the beard.')}
-    ${state(A.look, 'Your turn', 'It needs you. Shades up,<br>eyes on you.')}
+    ${state(A.look, 'Your turn', 'It needs you. Glasses up,<br>eyes on you.')}
     ${state(A.nod, 'Done', 'It finishes.<br>One slow nod.')}
   </div>
 `);

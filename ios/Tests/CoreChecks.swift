@@ -128,6 +128,8 @@ check(life.phase(at: day("2026-12-08 21:00"), calendar: calendar) == .done("Fini
 check(life.reaction(at: day("2026-12-08 20:10")) == .did, "he reacts")
 check(life.reaction(at: day("2026-12-08 20:25")) == nil, "for twenty minutes")
 check(!life.restToday(at: day("2026-12-08 20:30"), calendar: calendar), "done can't become not today")
+check(!life.setToday("Something else", at: day("2026-12-08 20:40"), calendar: calendar)
+      && life.intention(on: morning, calendar: calendar)?.text == "Finish the chorus", "a day done can't be renamed")
 
 var resting = Life()
 _ = resting.setToday("Call Mum", at: morning, calendar: calendar)

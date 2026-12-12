@@ -1122,7 +1122,8 @@ const ANIMATIONS = {
 };
 
 // --- menu bar icon ----------------------------------------------------------
-// A 16x16 silhouette: dome, a clear band for the shades, beard tapering to a
+// A 16x16 silhouette: the beanie, a gap at its brim, the face with two holes
+// for the glasses, the beard tapering to a
 // point. Rendered as a black-and-alpha mask and used as an AppKit template
 // image, so macOS recolours it for light and dark menu bars.
 const MENU_ICON = [
@@ -1131,12 +1132,12 @@ const MENU_ICON = [
   '....########....',
   '...##########...',
   '...##########...',
-  '...#........#...',
+  '................',
+  '...##########...',
+  '...#..####..#...',
   '...##########...',
   '..############..',
   '..############..',
-  '..############..',
-  '...##########...',
   '...##########...',
   '....########....',
   '.....######.....',

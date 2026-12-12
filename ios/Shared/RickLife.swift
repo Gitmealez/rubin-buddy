@@ -177,7 +177,8 @@ struct Life: Codable, Equatable {
             return true
         }
         if var it = intention(on: date, calendar: calendar) {
-            guard it.text != words else { return false }
+            // A day already done or let go stays as it was.
+            guard it.outcome == nil, it.text != words else { return false }
             it.text = words
             today = it
         } else {
