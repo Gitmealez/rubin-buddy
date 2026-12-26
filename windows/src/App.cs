@@ -132,7 +132,7 @@ namespace Rick
         }
     }
 
-    internal sealed class Buddy
+    internal sealed partial class Buddy
     {
         private const int TicksPerSecond = 30;
         private const string RunKey = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -229,6 +229,26 @@ namespace Rick
         private string announcedFailedVersion;
         private DateTime nextUpdateCheck = DateTime.MaxValue;
         private Process installer;
+
+        // ------------------------------------------------------ parity hooks
+        // Filled in by App.Desk.cs (on the desktop: windows to stand on, throws,
+        // strolls, music, sitting, the breath, the glow) and App.Panel.cs (the
+        // companion panel and its windows, kept thoughts, Take me there,
+        // settings). A partial method nobody fills in compiles to nothing.
+        partial void TickDesk();                           // every 1/30 s, before Animate
+        partial void SecondDesk();                         // once a second
+        partial void SecondPanel();                        // once a second
+        partial void AddPanelMenu(ContextMenu target);     // top of the menu
+        partial void AddDeskMenu(ContextMenu target);      // after Outfit
+        partial void AddSettingsMenu(ContextMenu target);  // after Start with Windows
+        partial void TrayLeftClick(ref bool handled);      // unhandled: the menu opens
+        partial void ClickFirst(ref bool handled);         // a click on Rick, before the nod
+        partial void ToggleSit();                          // Sit with me, 25 minutes (desk)
+        partial void ToggleBreath();                       // a guided minute (desk)
+
+        // Kept by the desk side, read by the panel.
+        private DateTime? sitUntil;
+        private bool breathing;
 
         public Buddy(SpriteSet sprites)
         {
@@ -499,6 +519,7 @@ namespace Rick
             bubble.Tick();
             if (tickCount % TicksPerSecond == 0) EverySecond();
             Fidget();
+            TickDesk();
             Animate();
         }
 
@@ -530,6 +551,8 @@ namespace Rick
                 nextUpdateCheck = now.AddHours(6);
                 if (prefs.GetBool("autoUpdate", true)) CheckForUpdates(false);
             }
+            SecondDesk();
+            SecondPanel();
         }
 
         // ------------------------------------------------------------ animation
@@ -854,6 +877,9 @@ namespace Rick
 
         private void Clicked()
         {
+            bool handled = false;
+            ClickFirst(ref handled);
+            if (handled) return;
             // Waiting on you, eyes on you: a nod would drop the shades and lose
             // the waiting posture.
             if (current != "look") Request("nod");
@@ -1263,7 +1289,10 @@ namespace Rick
             RefreshTrayIcon();
             tray.MouseClick += delegate(object sender, MouseEventArgs e)
             {
-                if (e.Button == MouseButtons.Left) ShowMenu();
+                if (e.Button != MouseButtons.Left) return;
+                bool handled = false;
+                TrayLeftClick(ref handled);
+                if (!handled) ShowMenu();
             };
             tray.Visible = true;
             UpdateTooltip();
@@ -1357,6 +1386,7 @@ namespace Rick
         {
             menu.MenuItems.Clear();
             RefreshWired();
+            AddPanelMenu(menu);
             menu.MenuItems.Add(Item("Say Something", delegate { SaySomething(); }, false));
 
             MenuItem size = new MenuItem("Size");
@@ -1389,11 +1419,13 @@ namespace Rick
             outfits.MenuItems.Add("-");
             for (int i = 0; i < OutfitIds.Length; i++) AddOutfit(outfits, OutfitIds[i], OutfitNames[i], chosen);
             menu.MenuItems.Add(outfits);
+            AddDeskMenu(menu);
 
             menu.MenuItems.Add("-");
             menu.MenuItems.Add(Item("Follow Claude Code", delegate { ToggleFollow("claude"); }, claudeWired));
             menu.MenuItems.Add(Item("Follow Codex", delegate { ToggleFollow("codex"); }, codexWired));
             menu.MenuItems.Add(Item("Start with Windows", delegate { ToggleStartup(); }, StartupEnabled));
+            AddSettingsMenu(menu);
 
             menu.MenuItems.Add("-");
             MenuItem version = new MenuItem("Version " + Paths.Version + (Paths.IsManagedInstall ? "" : " (dev build)"));
